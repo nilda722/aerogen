@@ -42,8 +42,8 @@
 <div class="card" style="overflow:hidden;">
   <div style="overflow-x:auto;">
     <table class="data-table">
-      <thead><tr><th>#</th><th>Timestamp</th><th style="text-align:right;">Turbine V</th><th style="text-align:right;">Turbine A</th><th style="text-align:right;">Turbine W</th><th style="text-align:right;">Solar V</th><th style="text-align:right;">Solar A</th><th style="text-align:right;">Solar W</th><th style="text-align:right;">Batt V</th><th style="text-align:right;">SOC %</th></tr></thead>
-      <tbody id="log-tbody"><tr><td colspan="10" style="text-align:center;padding:3rem;color:#94a3b8;">Loading...</td></tr></tbody>
+      <thead><tr><th>#</th><th>Timestamp</th><th style="text-align:right;">Turbine (A)</th><th style="text-align:right;">Solar (A)</th><th style="text-align:right;">Total (A)</th><th style="text-align:right;">Batt V</th><th style="text-align:right;">SOC %</th></tr></thead>
+      <tbody id="log-tbody"><tr><td colspan="7" style="text-align:center;padding:3rem;color:#94a3b8;">Loading...</td></tr></tbody>
     </table>
   </div>
   <div style="padding:0.875rem 1.25rem; border-top:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;">
@@ -86,7 +86,7 @@ async function loadLogs() {
 function renderTable(rows, pp) {
   const tbody = document.getElementById('log-tbody');
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:3rem;color:#94a3b8;">No records found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:3rem;color:#94a3b8;">No records found.</td></tr>';
   } else {
     tbody.innerHTML = rows.map((row, i) => {
       const num = (currentPage - 1) * pp + i + 1;
@@ -94,12 +94,9 @@ function renderTable(rows, pp) {
       return `<tr>
         <td style="color:#94a3b8; font-family:'JetBrains Mono',monospace; font-size:0.72rem;">${num}</td>
         <td style="font-family:'JetBrains Mono',monospace; font-size:0.78rem; color:#64748b;">${fmtTime(row.timestamp)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace;">${fmtNum(row.turbine_voltage, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace;">${fmtNum(row.turbine_current, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#15803d;">${fmtNum(row.turbine_power, 2)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace;">${fmtNum(row.solar_voltage, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace;">${fmtNum(row.solar_current, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#d97706;">${fmtNum(row.solar_power, 2)}</td>
+        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#15803d;">${fmtNum(row.turbine_current, 3)}</td>
+        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#d97706;">${fmtNum(row.solar_current, 3)}</td>
+        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#0f172a;">${fmtNum(row.total_current, 3)}</td>
         <td style="text-align:right; font-family:'JetBrains Mono',monospace; color:#64748b;">${fmtNum(row.battery_voltage, 3)}</td>
         <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:${sc};">${fmtUnit(row.battery_soc, 1, '%')}</td>
       </tr>`;
@@ -114,14 +111,14 @@ function renderTable(rows, pp) {
 function renderStats() {
   const s = dailySummary || {};
   document.getElementById('stat-total').textContent = (s.count || 0).toLocaleString();
-  document.getElementById('stat-turbine').textContent = s.avg_turbine_power == null ? '-' : Number(s.avg_turbine_power).toFixed(1) + ' W';
-  document.getElementById('stat-solar').textContent = s.avg_solar_power == null ? '-' : Number(s.avg_solar_power).toFixed(1) + ' W';
+  document.getElementById('stat-turbine').textContent = s.avg_turbine_current == null ? '-' : Number(s.avg_turbine_current).toFixed(2) + ' A';
+  document.getElementById('stat-solar').textContent = s.avg_solar_current == null ? '-' : Number(s.avg_solar_current).toFixed(2) + ' A';
   document.getElementById('stat-soc').textContent = s.avg_battery_soc == null ? '-' : Number(s.avg_battery_soc).toFixed(0) + '%';
 }
 
 function exportCSV() {
-  const header = 'timestamp,turbine_voltage,turbine_current,turbine_power,solar_voltage,solar_current,solar_power,battery_voltage,battery_soc\n';
-  const body = allData.map(r => `${r.timestamp},${r.turbine_voltage ?? ''},${r.turbine_current ?? ''},${r.turbine_power ?? ''},${r.solar_voltage ?? ''},${r.solar_current ?? ''},${r.solar_power ?? ''},${r.battery_voltage ?? ''},${r.battery_soc ?? ''}`).join('\n');
+  const header = 'timestamp,turbine_current_a,solar_current_a,total_current_a,battery_voltage_v,battery_soc_pct\n';
+  const body = allData.map(r => `${r.timestamp},${r.turbine_current ?? ''},${r.solar_current ?? ''},${r.total_current ?? ''},${r.battery_voltage ?? ''},${r.battery_soc ?? ''}`).join('\n');
   const blob = new Blob([header + body], { type: 'text/csv' });
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `aerogen_logs_${new Date().toISOString().slice(0,10)}.csv` });
   a.click();

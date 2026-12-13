@@ -11,8 +11,8 @@
   .stat-val { font-family:'JetBrains Mono',monospace; font-size:0.875rem; font-weight:600; color:#0f172a; }
   .batt-bar-track { height:14px; border-radius:9999px; background:#f1f5f9; overflow:hidden; border:1px solid #e2e8f0; }
   .batt-bar-fill { height:100%; border-radius:9999px; transition:width 1s ease, background 0.5s ease; }
-  .power-bar { height:10px; border-radius:9999px; overflow:hidden; background:#f1f5f9; display:flex; }
-  .power-seg { height:100%; transition:width 0.8s ease; }
+  .share-bar { height:10px; border-radius:9999px; overflow:hidden; background:#f1f5f9; display:flex; }
+  .share-seg { height:100%; transition:width 0.8s ease; }
   .data-table { width:100%; border-collapse:collapse; font-size:0.85rem; }
   .data-table th { padding:0.6rem 1rem; text-align:left; font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#64748b; border-bottom:1px solid #f1f5f9; background:#f8fafc; }
   .data-table td { padding:0.7rem 1rem; border-bottom:1px solid #f8fafc; color:#334155; }
@@ -35,8 +35,8 @@
     <div class="section-label" style="margin-bottom:0.875rem;">Solar Panel</div>
     <div style="display:flex; align-items:flex-end; gap:0.5rem; margin-bottom:1.25rem;">
       <div>
-        <div id="solar-power" class="hero-val" style="color:#d97706;">-</div>
-        <div class="hero-unit">Watts</div>
+        <div id="solar-amps" class="hero-val" style="color:#d97706;">-</div>
+        <div class="hero-unit">Amps</div>
       </div>
       <div style="margin-bottom:0.35rem; width:38px; height:38px; border-radius:9px; background:#fef3c7; display:flex; align-items:center; justify-content:center;">
         <svg width="22" height="22" fill="none" stroke="#d97706" stroke-width="2" viewBox="0 0 24 24">
@@ -44,17 +44,17 @@
         </svg>
       </div>
     </div>
-    <div class="stat-row"><span class="stat-key">Voltage</span><span id="solar-v" class="stat-val">-</span></div>
-    <div class="stat-row"><span class="stat-key">Current</span><span id="solar-i" class="stat-val">-</span></div>
-    <div class="stat-row"><span class="stat-key">Power</span><span id="solar-p2" class="stat-val" style="color:#d97706;">-</span></div>
+    <div class="stat-row"><span class="stat-key">Session peak</span><span id="solar-peak" class="stat-val">-</span></div>
+    <div class="stat-row"><span class="stat-key">Session average</span><span id="solar-avg" class="stat-val">-</span></div>
+    <div class="stat-row"><span class="stat-key">Share of total</span><span id="solar-share" class="stat-val" style="color:#d97706;">-</span></div>
   </div>
 
   <div class="card" style="padding:1.5rem;">
     <div class="section-label" style="margin-bottom:0.875rem;">Wind Turbine</div>
     <div style="display:flex; align-items:flex-end; gap:0.5rem; margin-bottom:1.25rem;">
       <div>
-        <div id="turbine-power" class="hero-val" style="color:#15803d;">-</div>
-        <div class="hero-unit">Watts</div>
+        <div id="turbine-amps" class="hero-val" style="color:#15803d;">-</div>
+        <div class="hero-unit">Amps</div>
       </div>
       <div style="margin-bottom:0.35rem; width:38px; height:38px; border-radius:9px; background:#dcfce7; display:flex; align-items:center; justify-content:center;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="#15803d" aria-hidden="true">
@@ -62,9 +62,9 @@
         </svg>
       </div>
     </div>
-    <div class="stat-row"><span class="stat-key">Voltage</span><span id="turbine-v" class="stat-val">-</span></div>
-    <div class="stat-row"><span class="stat-key">Current</span><span id="turbine-i" class="stat-val">-</span></div>
-    <div class="stat-row"><span class="stat-key">Power</span><span id="turbine-p2" class="stat-val" style="color:#15803d;">-</span></div>
+    <div class="stat-row"><span class="stat-key">Session peak</span><span id="turbine-peak" class="stat-val">-</span></div>
+    <div class="stat-row"><span class="stat-key">Session average</span><span id="turbine-avg" class="stat-val">-</span></div>
+    <div class="stat-row"><span class="stat-key">Share of total</span><span id="turbine-share" class="stat-val" style="color:#15803d;">-</span></div>
   </div>
 </div>
 
@@ -81,9 +81,9 @@
     </div>
 
     <div class="card" style="padding:1.375rem 1.5rem;">
-      <div class="section-label" style="margin-bottom:0.875rem;">Combined Output</div>
-      <div style="display:flex; align-items:flex-end; gap:0.5rem; margin-bottom:1rem;"><div id="total-power" class="hero-val" style="font-size:2rem;">-</div><div class="hero-unit" style="margin-bottom:0.35rem;">W total</div></div>
-      <div class="power-bar" style="margin-bottom:0.5rem;"><div id="seg-wind" class="power-seg" style="background:#16a34a; width:0%;"></div><div id="seg-solar" class="power-seg" style="background:#f59e0b; width:0%;"></div></div>
+      <div class="section-label" style="margin-bottom:0.875rem;">Combined Charging Current</div>
+      <div style="display:flex; align-items:flex-end; gap:0.5rem; margin-bottom:1rem;"><div id="total-amps" class="hero-val" style="font-size:2rem;">-</div><div class="hero-unit" style="margin-bottom:0.35rem;">A total</div></div>
+      <div class="share-bar" style="margin-bottom:0.5rem;"><div id="seg-wind" class="share-seg" style="background:#16a34a; width:0%;"></div><div id="seg-solar" class="share-seg" style="background:#f59e0b; width:0%;"></div></div>
       <div style="display:flex; gap:1rem; font-size:0.75rem;">
         <span style="display:flex; align-items:center; gap:0.3rem;"><span style="width:9px; height:9px; background:#16a34a; border-radius:50%; display:inline-block;"></span><span id="pct-wind" style="color:#166534; font-weight:600;">-</span> Wind</span>
         <span style="display:flex; align-items:center; gap:0.3rem;"><span style="width:9px; height:9px; background:#f59e0b; border-radius:50%; display:inline-block;"></span><span id="pct-solar" style="color:#92400e; font-weight:600;">-</span> Solar</span>
@@ -92,8 +92,8 @@
   </div>
 
   <div class="card" style="padding:1.5rem;">
-    <div class="section-label" style="margin-bottom:1rem;">Power Trend - Last 60 Readings</div>
-    <canvas id="power-chart" height="115"></canvas>
+    <div class="section-label" style="margin-bottom:1rem;">Current Trend (A) - Last 60 Readings</div>
+    <canvas id="current-chart" height="115"></canvas>
   </div>
 </div>
 
@@ -104,7 +104,7 @@
   </div>
   <div style="overflow-x:auto;">
     <table class="data-table">
-      <thead><tr><th>Timestamp</th><th style="text-align:right;">Turbine (W)</th><th style="text-align:right;">Solar (W)</th><th style="text-align:right;">Total (W)</th><th style="text-align:right;">Battery</th></tr></thead>
+      <thead><tr><th>Timestamp</th><th style="text-align:right;">Turbine (A)</th><th style="text-align:right;">Solar (A)</th><th style="text-align:right;">Total (A)</th><th style="text-align:right;">Battery</th></tr></thead>
       <tbody id="recent-tbody"><tr><td colspan="5" style="text-align:center; padding:2rem; color:#94a3b8;">Loading...</td></tr></tbody>
     </table>
   </div>
@@ -113,17 +113,17 @@
 
 {% block scripts %}
 <script>
-const powerChart = new Chart(document.getElementById('power-chart'), {
+const currentChart = new Chart(document.getElementById('current-chart'), {
   type: 'line',
   data: { labels: [], datasets: [
-    { label:'Wind', data:[], borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,0.07)', borderWidth:2, tension:0.4, fill:true, pointRadius:0, pointHoverRadius:4 },
-    { label:'Solar', data:[], borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.07)', borderWidth:2, tension:0.4, fill:true, pointRadius:0, pointHoverRadius:4 },
+    { label:'Wind (A)', data:[], borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,0.07)', borderWidth:2, tension:0.4, fill:true, pointRadius:0, pointHoverRadius:4 },
+    { label:'Solar (A)', data:[], borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.07)', borderWidth:2, tension:0.4, fill:true, pointRadius:0, pointHoverRadius:4 },
   ]},
-  options: { responsive:true, plugins:{ legend:{ display:true, position:'top', labels:{ boxWidth:10, font:{size:11}, color:'#64748b' } } }, scales:{ x:{ ticks:{ color:'#94a3b8', maxTicksLimit:8, font:{family:'JetBrains Mono',size:10} }, grid:{color:'#f8fafc'} }, y:{ ticks:{ color:'#94a3b8', font:{family:'JetBrains Mono',size:10} }, grid:{color:'#f8fafc'}, min:0 } }, animation:{ duration:300 } }
+  options: { responsive:true, plugins:{ legend:{ display:true, position:'top', labels:{ boxWidth:10, font:{size:11}, color:'#64748b' } }, tooltip:{ callbacks:{ label:(c) => `${c.dataset.label}: ${c.parsed.y == null ? '-' : c.parsed.y.toFixed(2)}` } } }, scales:{ x:{ ticks:{ color:'#94a3b8', maxTicksLimit:8, font:{family:'JetBrains Mono',size:10} }, grid:{color:'#f8fafc'} }, y:{ title:{ display:true, text:'Amps', color:'#94a3b8', font:{size:10} }, ticks:{ color:'#94a3b8', font:{family:'JetBrains Mono',size:10} }, grid:{color:'#f8fafc'}, suggestedMin:0 } }, animation:{ duration:300 } }
 });
 
 const MAX = 60;
-const hist = { labels:[], windPow:[], solarPow:[] };
+const hist = { labels:[], windAmps:[], solarAmps:[] };
 let dashboardSettings = { sampling_interval: 2 };
 let tickTimer = null;
 
@@ -131,23 +131,34 @@ function hasValue(value) { return value !== null && value !== undefined && !Numb
 function fmtNum(value, digits) { return hasValue(value) ? Number(value).toFixed(digits) : '-'; }
 function fmtUnit(value, digits, unit) { return hasValue(value) ? Number(value).toFixed(digits) + unit : '-'; }
 function setText(id, value) { document.getElementById(id).textContent = value; }
+function valid(list) { return list.filter(hasValue).map(Number); }
+function peak(list) { const v = valid(list); return v.length ? Math.max(...v) : null; }
+function avg(list) { const v = valid(list); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+// Share is only meaningful for current flowing into the battery, so ignore negatives.
+function positive(value) { return hasValue(value) ? Math.max(0, Number(value)) : 0; }
 
 async function tick() {
   const r = await fetch('/api/reading?fresh=1').then(r => r.json());
   hist.labels.push(fmtTimeShort(r.timestamp));
-  hist.windPow.push(hasValue(r.turbine_power) ? r.turbine_power : null);
-  hist.solarPow.push(hasValue(r.solar_power) ? r.solar_power : null);
-  if (hist.labels.length > MAX) { hist.labels.shift(); hist.windPow.shift(); hist.solarPow.shift(); }
+  hist.windAmps.push(hasValue(r.turbine_current) ? r.turbine_current : null);
+  hist.solarAmps.push(hasValue(r.solar_current) ? r.solar_current : null);
+  if (hist.labels.length > MAX) { hist.labels.shift(); hist.windAmps.shift(); hist.solarAmps.shift(); }
 
-  setText('turbine-power', fmtNum(r.turbine_power, 1));
-  setText('turbine-v', fmtUnit(r.turbine_voltage, 2, ' V'));
-  setText('turbine-i', fmtUnit(r.turbine_current, 2, ' A'));
-  setText('turbine-p2', fmtUnit(r.turbine_power, 1, ' W'));
+  const windPos = positive(r.turbine_current);
+  const solarPos = positive(r.solar_current);
+  const posTotal = windPos + solarPos;
+  const windPct = posTotal > 0 ? windPos / posTotal * 100 : null;
+  const solarPct = posTotal > 0 ? solarPos / posTotal * 100 : null;
 
-  setText('solar-power', fmtNum(r.solar_power, 1));
-  setText('solar-v', fmtUnit(r.solar_voltage, 2, ' V'));
-  setText('solar-i', fmtUnit(r.solar_current, 2, ' A'));
-  setText('solar-p2', fmtUnit(r.solar_power, 1, ' W'));
+  setText('turbine-amps', fmtNum(r.turbine_current, 2));
+  setText('turbine-peak', fmtUnit(peak(hist.windAmps), 2, ' A'));
+  setText('turbine-avg', fmtUnit(avg(hist.windAmps), 2, ' A'));
+  setText('turbine-share', fmtUnit(windPct, 0, '%'));
+
+  setText('solar-amps', fmtNum(r.solar_current, 2));
+  setText('solar-peak', fmtUnit(peak(hist.solarAmps), 2, ' A'));
+  setText('solar-avg', fmtUnit(avg(hist.solarAmps), 2, ' A'));
+  setText('solar-share', fmtUnit(solarPct, 0, '%'));
 
   const soc = r.battery_soc;
   setText('batt-soc', fmtUnit(soc, 0, '%'));
@@ -157,19 +168,16 @@ async function tick() {
   bf.style.background = hasValue(soc) ? soc_color(soc) : '#cbd5e1';
   document.getElementById('batt-soc').style.color = hasValue(soc) ? soc_color(soc) : '#94a3b8';
 
-  const total = r.total_power;
-  setText('total-power', fmtNum(total, 1));
-  const windPct = hasValue(total) && total > 0 && hasValue(r.turbine_power) ? (r.turbine_power / total * 100) : 0;
-  const solarPct = hasValue(total) && total > 0 && hasValue(r.solar_power) ? (r.solar_power / total * 100) : 0;
-  document.getElementById('seg-wind').style.width = windPct.toFixed(0) + '%';
-  document.getElementById('seg-solar').style.width = solarPct.toFixed(0) + '%';
-  document.getElementById('pct-wind').textContent = windPct ? windPct.toFixed(0) + '%' : '-';
-  document.getElementById('pct-solar').textContent = solarPct ? solarPct.toFixed(0) + '%' : '-';
+  setText('total-amps', fmtNum(r.total_current, 2));
+  document.getElementById('seg-wind').style.width = (windPct || 0).toFixed(0) + '%';
+  document.getElementById('seg-solar').style.width = (solarPct || 0).toFixed(0) + '%';
+  setText('pct-wind', fmtUnit(windPct, 0, '%'));
+  setText('pct-solar', fmtUnit(solarPct, 0, '%'));
 
-  powerChart.data.labels = [...hist.labels];
-  powerChart.data.datasets[0].data = [...hist.windPow];
-  powerChart.data.datasets[1].data = [...hist.solarPow];
-  powerChart.update('none');
+  currentChart.data.labels = [...hist.labels];
+  currentChart.data.datasets[0].data = [...hist.windAmps];
+  currentChart.data.datasets[1].data = [...hist.solarAmps];
+  currentChart.update('none');
   document.getElementById('last-updated').textContent = 'Updated ' + fmtTime(r.timestamp);
 
   const logs = await fetch('/api/logs?per_page=8').then(r => r.json());
@@ -177,9 +185,9 @@ async function tick() {
   if (logs.data && logs.data.length) {
     tbody.innerHTML = logs.data.map(row => `<tr>
       <td style="font-family:'JetBrains Mono',monospace; font-size:0.78rem; color:#64748b;">${fmtTime(row.timestamp)}</td>
-      <td style="text-align:right; font-family:'JetBrains Mono',monospace; color:#15803d; font-weight:600;">${fmtNum(row.turbine_power, 1)}</td>
-      <td style="text-align:right; font-family:'JetBrains Mono',monospace; color:#d97706; font-weight:600;">${fmtNum(row.solar_power, 1)}</td>
-      <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700;">${fmtNum(row.total_power, 1)}</td>
+      <td style="text-align:right; font-family:'JetBrains Mono',monospace; color:#15803d; font-weight:600;">${fmtNum(row.turbine_current, 2)}</td>
+      <td style="text-align:right; font-family:'JetBrains Mono',monospace; color:#d97706; font-weight:600;">${fmtNum(row.solar_current, 2)}</td>
+      <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700;">${fmtNum(row.total_current, 2)}</td>
       <td style="text-align:right;"><span style="font-family:'JetBrains Mono',monospace; font-size:0.8rem; font-weight:600; color:${hasValue(row.battery_soc) ? soc_color(row.battery_soc) : '#94a3b8'};">${fmtUnit(row.battery_soc, 0, '%')}</span></td>
     </tr>`).join('');
   } else {

@@ -292,11 +292,17 @@ def run_relay_test():
     app.logger.info("========================================")
 
 
+# Readings this close to zero are ADC noise and are shown as 0 A. The ADC reads in
+# 2 mV steps (~0.03 A on a 66 mV/A ACS712), so +/-0.05 A let one-step flicker
+# through as -0.056 A; 0.10 A is about three steps.
+CURRENT_NOISE_FLOOR_A = 0.10
+
+
 def clean_current(value):
-    # None = no reading; readings within +/-0.05 A of zero are sensor noise, shown as 0.
+    # None = no reading.
     if value is None:
         return None
-    if abs(float(value)) < 0.05:
+    if abs(float(value)) < CURRENT_NOISE_FLOOR_A:
         return 0.0
     return float(value)
 

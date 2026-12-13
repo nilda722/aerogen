@@ -3,6 +3,7 @@
   "battery_capacity_ah": 100,
   "logging_enabled": true,
   "acs_sensitivity_mv": 66,
-  "acs_vref": 2.5,
+  "solar_zero_v": 2.5,
+  "turbine_zero_v": 2.5,
   "battery_voltage_ratio": 6
 }

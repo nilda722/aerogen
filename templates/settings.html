@@ -58,11 +58,16 @@
 
     <div class="card" style="padding:1.5rem;">
       <div class="section-title">Current Sensors (Solar + Wind)</div>
+      <div style="margin-bottom:1rem;"><label class="field-label">ACS712 Sensitivity (mV/A)</label><input id="acs-sens" type="number" min="10" max="200" step="1"><p class="field-hint">Shared by both sensors. 30A ACS712 is usually 66 mV/A.</p></div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
-        <div><label class="field-label">ACS712 Sensitivity (mV/A)</label><input id="acs-sens" type="number" min="10" max="200" step="1"><p class="field-hint">30A ACS712 is usually 66 mV/A.</p></div>
-        <div><label class="field-label">Zero-current Vref (V)</label><input id="acs-vref" type="number" min="0" max="5" step="0.01"><p class="field-hint">Sensor output at 0 A, usually Vcc / 2.</p></div>
+        <div><label class="field-label">Solar zero (V)</label><input id="solar-zero" type="number" min="0" max="5" step="0.001"><p class="field-hint">ADS #1 A0 output at 0 A.</p></div>
+        <div><label class="field-label">Turbine zero (V)</label><input id="turbine-zero" type="number" min="0" max="5" step="0.001"><p class="field-hint">ADS #2 A1 output at 0 A.</p></div>
       </div>
-      <p class="field-hint" style="margin-top:0.75rem;">Applies to both the solar (ADS #1 A0) and turbine (ADS #2 A1) ACS712 sensors.</p>
+      <div style="margin-top:1rem; padding-top:0.875rem; border-top:1px solid #f8fafc;">
+        <button id="zero-btn" type="button" onclick="measureZero()" style="width:100%; padding:0.6rem; border-radius:0.5rem; border:1px solid #16a34a; background:white; color:#15803d; font-size:0.85rem; font-weight:700; cursor:pointer;">Measure zero now</button>
+        <p class="field-hint">Disconnect or stop the turbine and cover the solar panel first, so no current flows. Reads both sensors for about a second and saves their zero.</p>
+        <p id="zero-result" class="field-hint" style="font-family:'JetBrains Mono',monospace;"></p>
+      </div>
     </div>
 
     <div class="card" style="padding:1.5rem;">
@@ -107,7 +112,8 @@ async function loadSettings() {
   document.getElementById('batt-cap').value = s.battery_capacity_ah;
   document.getElementById('log-toggle').checked = s.logging_enabled !== false;
   document.getElementById('acs-sens').value = s.acs_sensitivity_mv;
-  document.getElementById('acs-vref').value = s.acs_vref;
+  document.getElementById('solar-zero').value = s.solar_zero_v;
+  document.getElementById('turbine-zero').value = s.turbine_zero_v;
   document.getElementById('battery-ratio').value = s.battery_voltage_ratio;
 }
 
@@ -117,12 +123,34 @@ async function saveSettings() {
     battery_capacity_ah: parseInt(document.getElementById('batt-cap').value),
     logging_enabled: document.getElementById('log-toggle').checked,
     acs_sensitivity_mv: parseFloat(document.getElementById('acs-sens').value),
-    acs_vref: parseFloat(document.getElementById('acs-vref').value),
+    solar_zero_v: parseFloat(document.getElementById('solar-zero').value),
+    turbine_zero_v: parseFloat(document.getElementById('turbine-zero').value),
     battery_voltage_ratio: parseFloat(document.getElementById('battery-ratio').value),
   };
   await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
   showToast();
   loadStatus(true);
+}
+
+async function measureZero() {
+  if (!confirm('Measure zero now? No current should be flowing: turbine stopped or disconnected, solar panel covered.')) return;
+  const btn = document.getElementById('zero-btn');
+  const out = document.getElementById('zero-result');
+  btn.disabled = true; btn.textContent = 'Measuring...'; out.style.color = '#94a3b8'; out.textContent = '';
+  try {
+    const res = await fetch('/api/calibrate-zero', { method:'POST' });
+    const r = await res.json();
+    if (!r.ok) throw new Error(r.error || 'Measurement failed');
+    document.getElementById('solar-zero').value = r.solar_zero_v;
+    document.getElementById('turbine-zero').value = r.turbine_zero_v;
+    out.style.color = '#15803d';
+    out.textContent = `Saved. Solar zero ${r.solar_zero_v.toFixed(4)} V, turbine zero ${r.turbine_zero_v.toFixed(4)} V`;
+  } catch (e) {
+    out.style.color = '#b91c1c';
+    out.textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Measure zero now';
+  }
 }
 
 function showToast() {

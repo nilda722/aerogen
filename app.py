@@ -46,7 +46,9 @@ _settings = {
     "battery_capacity_ah": 100,
     "logging_enabled": True,
     "acs_sensitivity_mv": 66.0,
-    "acs_vref": 2.50,
+    # ACS712 output (V) at 0 A, per sensor. Measure with "Measure zero now" in Settings.
+    "solar_zero_v": 2.50,
+    "turbine_zero_v": 2.50,
     "battery_voltage_ratio": 6.0,
 }
 
@@ -106,6 +108,11 @@ def load_saved_settings():
         for key, value in saved.items():
             if key in _settings:
                 _settings[key] = value
+        # Older files have one shared "acs_vref"; use it for both sensors.
+        if "acs_vref" in saved:
+            for key in ("solar_zero_v", "turbine_zero_v"):
+                if key not in saved:
+                    _settings[key] = saved["acs_vref"]
     except Exception as exc:
         app.logger.warning("Could not load settings file: %s", exc)
 
@@ -210,6 +217,26 @@ def update_relay(battery_voltage):
             battery_voltage
         )
 
+ZERO_SAMPLES = 20
+
+
+def measure_zero_voltages():
+    """Average each current sensor's output. Only valid while no current flows."""
+    i2c = busio.I2C(board.SCL, board.SDA)
+    ads1 = ADS.ADS1115(i2c, address=0x48)
+    ads2 = ADS.ADS1115(i2c, address=0x49)
+    ads1.gain = 1
+    ads2.gain = 1
+    solar_ch = AnalogIn(ads1, 0)
+    turbine_ch = AnalogIn(ads2, 1)
+    solar, turbine = [], []
+    for _ in range(ZERO_SAMPLES):
+        solar.append(solar_ch.voltage)
+        turbine.append(turbine_ch.voltage)
+        time.sleep(0.05)
+    return round(sum(solar) / len(solar), 4), round(sum(turbine) / len(turbine), 4)
+
+
 def read_hardware():
     if not HARDWARE_IMPORTS_OK:
         return empty_reading("hardware_missing")
@@ -225,11 +252,10 @@ def read_hardware():
     turbine_current_ch = AnalogIn(ads2, 1)
 
     sensitivity = float(_settings["acs_sensitivity_mv"]) / 1000.0
-    vref = float(_settings["acs_vref"])
 
     battery_v = battery_voltage_ch.voltage * float(_settings["battery_voltage_ratio"])
-    solar_i = (solar_current_ch.voltage - vref) / sensitivity
-    turbine_i = (turbine_current_ch.voltage - vref) / sensitivity
+    solar_i = (solar_current_ch.voltage - float(_settings["solar_zero_v"])) / sensitivity
+    turbine_i = (turbine_current_ch.voltage - float(_settings["turbine_zero_v"])) / sensitivity
 
     # Control dump-load relay from BATTERY voltage
     update_relay(battery_v)
@@ -266,8 +292,11 @@ def run_relay_test():
 
 
 def clean_current(value):
-    if value is None or abs(float(value)) < 0.05:
+    # None = no reading; readings within +/-0.05 A of zero are sensor noise, shown as 0.
+    if value is None:
         return None
+    if abs(float(value)) < 0.05:
+        return 0.0
     return float(value)
 
 
@@ -571,6 +600,21 @@ def api_settings():
         probe_status(force=True)
         return jsonify({"ok": True, "settings": _settings})
     return jsonify(_settings)
+
+
+@app.route("/api/calibrate-zero", methods=["POST"])
+def api_calibrate_zero():
+    if not HARDWARE_IMPORTS_OK:
+        return jsonify({"ok": False, "error": "Sensor hardware not available: " + HARDWARE_IMPORT_ERROR}), 503
+    try:
+        solar_zero, turbine_zero = measure_zero_voltages()
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 503
+    _settings["solar_zero_v"] = solar_zero
+    _settings["turbine_zero_v"] = turbine_zero
+    save_settings()
+    _last_read.update({"time": 0.0, "data": None})
+    return jsonify({"ok": True, "solar_zero_v": solar_zero, "turbine_zero_v": turbine_zero})
 
 
 @app.route("/api/status")

@@ -49,7 +49,7 @@
     <div class="card" style="padding:1.5rem;">
       <div class="section-title">Battery Parameters</div>
       <div><label class="field-label">Capacity (Ah)</label><input id="batt-cap" type="number" min="1" max="1000" step="1"></div>
-      <p class="field-hint">SOC uses the 12V battery voltage table: 12.80V+ = 100%, 12.05V = 50%, 10.50V or lower = 0%.</p>
+      <p class="field-hint">SOC uses the battery voltage table: 14.60V+ = 100%, 12.84V = 60%, 12.55V = 20%, 10.00V or lower = 0%.</p>
     </div>
   </div>
 
@@ -57,16 +57,17 @@
     <div class="card" style="padding:1.5rem;"><div class="section-title">Runtime Status</div><div id="runtime-status"></div></div>
 
     <div class="card" style="padding:1.5rem;">
-      <div class="section-title">ADC Calibration</div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+      <div class="section-title">Current Sensors (Solar + Wind)</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
         <div><label class="field-label">ACS712 Sensitivity (mV/A)</label><input id="acs-sens" type="number" min="10" max="200" step="1"><p class="field-hint">30A ACS712 is usually 66 mV/A.</p></div>
-        <div><label class="field-label">Zero-current Vref (V)</label><input id="acs-vref" type="number" min="0" max="5" step="0.01"><p class="field-hint">Usually Vcc / 2.</p></div>
+        <div><label class="field-label">Zero-current Vref (V)</label><input id="acs-vref" type="number" min="0" max="5" step="0.01"><p class="field-hint">Sensor output at 0 A, usually Vcc / 2.</p></div>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:1rem;">
-        <div><label class="field-label">Turbine V Ratio</label><input id="turbine-ratio" type="number" min="1" max="100" step="0.1"></div>
-        <div><label class="field-label">Solar V Ratio</label><input id="solar-ratio" type="number" min="1" max="100" step="0.1"></div>
-        <div><label class="field-label">Battery V Ratio</label><input id="battery-ratio" type="number" min="1" max="100" step="0.1"></div>
-      </div>
+      <p class="field-hint" style="margin-top:0.75rem;">Applies to both the solar (ADS #1 A0) and turbine (ADS #2 A1) ACS712 sensors.</p>
+    </div>
+
+    <div class="card" style="padding:1.5rem;">
+      <div class="section-title">Battery Voltage Divider</div>
+      <div><label class="field-label">Divider Ratio</label><input id="battery-ratio" type="number" min="1" max="100" step="0.1"><p class="field-hint">Battery volts = ADS #1 A2 reading x ratio.</p></div>
     </div>
 
     <div class="card" style="padding:1.5rem;">
@@ -107,8 +108,6 @@ async function loadSettings() {
   document.getElementById('log-toggle').checked = s.logging_enabled !== false;
   document.getElementById('acs-sens').value = s.acs_sensitivity_mv;
   document.getElementById('acs-vref').value = s.acs_vref;
-  document.getElementById('turbine-ratio').value = s.turbine_voltage_ratio;
-  document.getElementById('solar-ratio').value = s.solar_voltage_ratio;
   document.getElementById('battery-ratio').value = s.battery_voltage_ratio;
 }
 
@@ -119,8 +118,6 @@ async function saveSettings() {
     logging_enabled: document.getElementById('log-toggle').checked,
     acs_sensitivity_mv: parseFloat(document.getElementById('acs-sens').value),
     acs_vref: parseFloat(document.getElementById('acs-vref').value),
-    turbine_voltage_ratio: parseFloat(document.getElementById('turbine-ratio').value),
-    solar_voltage_ratio: parseFloat(document.getElementById('solar-ratio').value),
     battery_voltage_ratio: parseFloat(document.getElementById('battery-ratio').value),
   };
   await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });

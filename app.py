@@ -47,10 +47,12 @@ _settings = {
     "logging_enabled": True,
     "acs_sensitivity_mv": 66.0,
     "acs_vref": 2.50,
-    "turbine_voltage_ratio": 6.0,
-    "solar_voltage_ratio": 6.0,
     "battery_voltage_ratio": 6.0,
 }
+
+# Columns written to the log store. Solar and wind are measured in amps only;
+# voltage is measured on the battery alone.
+LOG_FIELDS = ("timestamp", "mode", "turbine_current", "solar_current", "battery_voltage", "battery_soc")
 
 RELAY_PIN = 17
 
@@ -95,6 +97,7 @@ def _env_mode():
 
 
 def load_saved_settings():
+    # Keys no longer in _settings (e.g. the old solar/turbine voltage ratios) are ignored.
     if not os.path.exists(SETTINGS_FILE):
         return
     try:
@@ -147,7 +150,7 @@ def probe_status(force=False):
         try:
             ads2 = ADS.ADS1115(i2c, address=0x49)
             ads2.gain = 1
-            AnalogIn(ads2, 0).voltage
+            AnalogIn(ads2, 1).voltage
             ads2_ok = True
             sensors.append(_sensor("ADS1115 #2", "adc_0x49", "ok", "I2C address 0x49 detected"))
         except Exception as exc:
@@ -160,9 +163,7 @@ def probe_status(force=False):
         sensors.extend([
             _sensor("Solar ACS712 30A", "solar_current", ads1_state, "ADS1115 #1 A0 - " + ads1_detail),
             _sensor("Battery voltage monitor", "battery_voltage", ads1_state, "ADS1115 #1 A2 - " + ads1_detail),
-            _sensor("Solar voltage divider", "solar_voltage", ads2_state, "ADS1115 #2 A0 - " + ads2_detail),
             _sensor("Turbine ACS712 30A", "turbine_current", ads2_state, "ADS1115 #2 A1 - " + ads2_detail),
-            _sensor("Turbine voltage divider", "turbine_voltage", ads2_state, "ADS1115 #2 A2 - " + ads2_detail),
         ])
 
     status = {
@@ -221,23 +222,19 @@ def read_hardware():
 
     solar_current_ch = AnalogIn(ads1, 0)
     battery_voltage_ch = AnalogIn(ads1, 2)
-    solar_voltage_ch = AnalogIn(ads2, 0)
     turbine_current_ch = AnalogIn(ads2, 1)
-    turbine_voltage_ch = AnalogIn(ads2, 2)
 
     sensitivity = float(_settings["acs_sensitivity_mv"]) / 1000.0
     vref = float(_settings["acs_vref"])
 
     battery_v = battery_voltage_ch.voltage * float(_settings["battery_voltage_ratio"])
     solar_i = (solar_current_ch.voltage - vref) / sensitivity
-    solar_v = solar_voltage_ch.voltage * float(_settings["solar_voltage_ratio"])
     turbine_i = (turbine_current_ch.voltage - vref) / sensitivity
-    turbine_v = turbine_voltage_ch.voltage * float(_settings["turbine_voltage_ratio"])
 
-# Control dump-load relay from BATTERY voltage
+    # Control dump-load relay from BATTERY voltage
     update_relay(battery_v)
 
-    return package_reading(turbine_v, turbine_i, solar_v, solar_i, battery_v, "hardware")
+    return package_reading(turbine_i, solar_i, battery_v, "hardware")
 
 #remove after testing
 def run_relay_test():
@@ -284,14 +281,8 @@ def round_or_none(value, digits):
     return None if value is None else round(value, digits)
 
 
-def calc_power(voltage, current):
-    if voltage is None or current is None:
-        return None
-    return max(0.0, voltage * current)
-
-
 def empty_reading(mode):
-    return package_reading(None, None, None, None, None, mode)
+    return package_reading(None, None, None, mode)
 
 
 BATTERY_SOC_TABLE = [
@@ -323,30 +314,24 @@ def battery_soc_from_voltage(voltage):
             return low_soc + position * (high_soc - low_soc)
     return None
 
-def package_reading(turbine_v, turbine_i, solar_v, solar_i, battery_v, mode):
-    turbine_v = clean_voltage(turbine_v)
-    solar_v = clean_voltage(solar_v)
+def total_current(turbine_i, solar_i):
+    values = [i for i in (turbine_i, solar_i) if i is not None]
+    return sum(values) if values else None
+
+
+def package_reading(turbine_i, solar_i, battery_v, mode):
     battery_v = clean_voltage(battery_v)
     turbine_i = clean_current(turbine_i)
     solar_i = clean_current(solar_i)
-
-    turbine_p = calc_power(turbine_v, turbine_i)
-    solar_p = calc_power(solar_v, solar_i)
-    valid_powers = [p for p in (turbine_p, solar_p) if p is not None]
-    total_power = sum(valid_powers) if valid_powers else None
 
     battery_soc = battery_soc_from_voltage(battery_v)
 
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "mode": mode,
-        "turbine_voltage": round_or_none(turbine_v, 3),
         "turbine_current": round_or_none(turbine_i, 3),
-        "turbine_power": round_or_none(turbine_p, 2),
-        "solar_voltage": round_or_none(solar_v, 3),
         "solar_current": round_or_none(solar_i, 3),
-        "solar_power": round_or_none(solar_p, 2),
-        "total_power": round_or_none(total_power, 2),
+        "total_current": round_or_none(total_current(turbine_i, solar_i), 3),
         "battery_voltage": round_or_none(battery_v, 3),
         "battery_soc": round_or_none(battery_soc, 1),
         "system": system_stats(),
@@ -433,12 +418,12 @@ def log_reading(data):
         return
     if _sb:
         try:
-            payload = {k: v for k, v in data.items() if k != "system"}
+            payload = {k: data.get(k) for k in LOG_FIELDS}
             _sb.table("aerogen_logs").insert(payload).execute()
             return
         except Exception as exc:
             app.logger.warning("Supabase insert failed: %s", exc)
-    _memory_log.append(data)
+    _memory_log.append({k: data.get(k) for k in LOG_FIELDS})
     if len(_memory_log) > 5000:
         _memory_log.pop(0)
 
@@ -453,12 +438,18 @@ def fetch_logs(page=1, per_page=50):
                 .range((page - 1) * per_page, page * per_page - 1)
                 .execute()
             )
-            return {"data": result.data, "count": result.count}
+            return {"data": [with_total(row) for row in result.data], "count": result.count}
         except Exception:
             pass
     data = list(reversed(_memory_log))
     start = (page - 1) * per_page
-    return {"data": data[start : start + per_page], "count": len(data)}
+    return {"data": [with_total(row) for row in data[start : start + per_page]], "count": len(data)}
+
+
+def with_total(row):
+    row = dict(row)
+    row["total_current"] = round_or_none(total_current(row.get("turbine_current"), row.get("solar_current")), 3)
+    return row
 
 
 def today_utc_bounds():
@@ -494,8 +485,8 @@ def summarize_rows(rows):
     return {
         "date": datetime.now().astimezone().date().isoformat(),
         "count": len(rows),
-        "avg_turbine_power": avg_metric(rows, "turbine_power"),
-        "avg_solar_power": avg_metric(rows, "solar_power"),
+        "avg_turbine_current": avg_metric(rows, "turbine_current"),
+        "avg_solar_current": avg_metric(rows, "solar_current"),
         "avg_battery_soc": avg_metric(rows, "battery_soc"),
     }
 
@@ -506,7 +497,7 @@ def fetch_daily_summary():
         try:
             result = (
                 _sb.table("aerogen_logs")
-                .select("timestamp,turbine_power,solar_power,battery_soc")
+                .select("timestamp,turbine_current,solar_current,battery_soc")
                 .gte("timestamp", start.isoformat())
                 .lt("timestamp", end.isoformat())
                 .execute()

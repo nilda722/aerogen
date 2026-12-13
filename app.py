@@ -62,8 +62,9 @@ RELAY_PIN = 17
 RELAY_ON_VOLTAGE = 14.5
 RELAY_OFF_VOLTAGE = 14.2
 
-#remove after
-RELAY_TEST_MODE = True
+# Relay test: runs simulated battery voltages through the relay instead of
+# starting the web server. Off by default; run with AEROGEN_RELAY_TEST=1 to use it.
+RELAY_TEST_MODE = os.environ.get("AEROGEN_RELAY_TEST", "0") == "1"
 
 
 RELAY_TEST_VOLTAGES = [

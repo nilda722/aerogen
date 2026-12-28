@@ -145,6 +145,14 @@
     .toggle input:checked ~ .toggle-thumb,
     .toggle input:checked + .toggle-track + .toggle-thumb { transform: translateX(18px); }
 
+    /* Notification bell */
+    .bell-count {
+      min-width: 1.1rem; padding: 0 0.3rem; border-radius: 9999px;
+      background: #dc2626; color: white; text-align: center;
+      font-size: 0.65rem; font-weight: 700; line-height: 1.1rem;
+    }
+    .bell-count[hidden] { display: none; }
+
     /* Scrollbar */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -195,6 +203,11 @@
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
           Logs
         </a>
+        <a href="/notifications" class="nav-link {% if request.path == '/notifications' %}active{% endif %}">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+          Alerts
+          <span id="bell-count" class="bell-count" aria-label="unread alerts" hidden></span>
+        </a>
         <a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
           Settings
@@ -216,6 +229,24 @@
   </footer>
 
   <script>
+    // Place and storm names come from outside services, so escape them before using innerHTML.
+    function esc(value) {
+      const el = document.createElement('span');
+      el.textContent = value ?? '';
+      return el.innerHTML;
+    }
+    async function loadUnread() {
+      try {
+        const n = await fetch('/api/notifications').then(r => r.json());
+        const badge = document.getElementById('bell-count');
+        badge.hidden = !n.unread;
+        badge.textContent = n.unread > 99 ? '99+' : n.unread;
+        return n;
+      } catch (e) { return null; }
+    }
+    loadUnread();
+    setInterval(loadUnread, 60000);
+
     function fmtTime(iso) { return new Date(iso).toLocaleString(); }
     function fmtTimeShort(iso) { return new Date(iso).toLocaleTimeString(); }
     function wind_label(mps) {

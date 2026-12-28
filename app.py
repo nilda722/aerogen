@@ -12,6 +12,8 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Flask, jsonify, render_template, request
 
+import weather
+
 
 app = Flask(__name__)
 
@@ -69,7 +71,12 @@ _settings = {
     "solar_zero_v": 2.50,
     "turbine_zero_v": 2.50,
     "battery_voltage_ratio": 6.0,
+    # Weather location, chosen in Settings. Weather stays off until it is set.
+    "location_name": "",
+    "latitude": None,
+    "longitude": None,
 }
+LOCATION_KEYS = ("location_name", "latitude", "longitude")
 
 # Columns written to the log store. Solar and wind are measured in amps only;
 # voltage is measured on the battery alone.
@@ -746,6 +753,134 @@ def storage_loop():
         time.sleep(UPLOAD_EVERY_S)
 
 
+# Notifications shown on the site. add_notification() is the one place they are
+# created, so other channels such as email can be added there.
+NOTIFICATIONS_FILE = os.environ.get(
+    "AEROGEN_NOTIFICATIONS_FILE",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "aerogen_notifications.json"),
+)
+MAX_NOTIFICATIONS = 100
+_notifications_lock = threading.Lock()
+_notifications = []  # newest first
+
+
+def load_notifications():
+    if not os.path.exists(NOTIFICATIONS_FILE):
+        return
+    try:
+        with open(NOTIFICATIONS_FILE, "r", encoding="utf-8") as fh:
+            _notifications.extend(json.load(fh))
+    except Exception as exc:
+        app.logger.warning("Could not load notifications: %s", exc)
+
+
+def save_notifications():
+    """Call while holding _notifications_lock."""
+    try:
+        with open(NOTIFICATIONS_FILE + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(_notifications, fh, indent=2)
+        os.replace(NOTIFICATIONS_FILE + ".tmp", NOTIFICATIONS_FILE)
+    except OSError as exc:
+        app.logger.warning("Could not save notifications: %s", exc)
+
+
+def add_notification(key, level, title, message):
+    """Add a notification, or refresh its text if this event was already reported."""
+    with _notifications_lock:
+        existing = next((n for n in _notifications if n["key"] == key), None)
+        if existing:
+            if (existing["title"], existing["message"]) == (title, message):
+                return
+            existing.update({"title": title, "message": message})
+        else:
+            _notifications.insert(0, {
+                "key": key, "level": level, "title": title, "message": message,
+                "created_at": datetime.now(timezone.utc).isoformat(), "read": False,
+            })
+            del _notifications[MAX_NOTIFICATIONS:]
+        save_notifications()
+
+
+WEATHER_EVERY_S = 30 * 60
+WEATHER_RETRY_S = 5 * 60
+_weather_lock = threading.Lock()
+_weather_wake = threading.Event()  # set when the location changes
+_weather = {"place": None, "forecast": None, "fetched_at": None, "storms": None, "error": None}
+
+
+def current_place():
+    if _settings["latitude"] is None or _settings["longitude"] is None:
+        return None
+    return tuple(_settings[key] for key in LOCATION_KEYS)
+
+
+def update_weather():
+    """Fetch the forecast and storms, then raise alerts. Returns True if both worked."""
+    place = current_place()
+    if place is None:
+        return True
+    _, latitude, longitude = place
+    storms, forecast, error = None, None, None
+    try:
+        forecast = weather.fetch_forecast(latitude, longitude)
+    except Exception as exc:
+        app.logger.warning("Weather forecast failed, will retry: %s", exc)
+        error = "Could not reach the weather service. Trying again in a few minutes."
+    try:
+        storms = weather.nearby_storms(weather.fetch_storms(), latitude, longitude)
+    except Exception as exc:
+        app.logger.warning("Storm tracking failed, will retry: %s", exc)
+
+    with _weather_lock:
+        if place != current_place():
+            return True  # location changed meanwhile; the next pass covers the new one
+        if _weather["place"] != place:
+            _weather.update({"place": place, "forecast": None, "fetched_at": None})
+        if forecast:
+            _weather.update({"forecast": forecast, "fetched_at": time.time()})
+        _weather.update({"storms": storms, "error": error})
+        latest = _weather["forecast"]
+    if latest:
+        for alert in weather.build_alerts(latest, storms or [], weather.local_now(latest)):
+            key = f"{latitude:.2f},{longitude:.2f}:{alert['key']}"
+            add_notification(key, alert["level"], alert["title"], alert["message"])
+    return forecast is not None and storms is not None
+
+
+def weather_loop():
+    while True:
+        _weather_wake.clear()
+        try:
+            ok = update_weather()
+        except Exception as exc:
+            app.logger.error("Weather update failed: %s", exc)
+            ok = False
+        _weather_wake.wait(WEATHER_EVERY_S if ok else WEATHER_RETRY_S)
+
+
+def weather_payload():
+    place = current_place()
+    if place is None:
+        return {"configured": False}
+    with _weather_lock:
+        state = dict(_weather) if _weather["place"] == place else {}
+    payload = {
+        "configured": True,
+        "location": place[0],
+        "error": state.get("error"),
+        "storms": state.get("storms"),  # None means tracking is unavailable, [] means none nearby
+        "ready": bool(state.get("forecast")),
+    }
+    if payload["ready"]:
+        forecast = state["forecast"]
+        now = weather.local_now(forecast)
+        data = _last_read["data"] or {}
+        payload.update(weather.summary(forecast, now))
+        payload["advice"] = weather.charging_advice(forecast, data.get("battery_soc"), now)
+        payload["age_s"] = round(time.time() - state["fetched_at"])
+    return payload
+
+
 def take_reading():
     with _reading_lock:
         data = read_sensors()
@@ -772,6 +907,7 @@ def start_background():
     _reader_running = True
     threading.Thread(target=reader_loop, name="reader", daemon=True).start()
     threading.Thread(target=storage_loop, name="storage", daemon=True).start()
+    threading.Thread(target=weather_loop, name="weather", daemon=True).start()
 
 
 def get_reading():
@@ -784,6 +920,7 @@ def get_reading():
 
 load_saved_settings()
 load_energy()
+load_notifications()
 
 
 @app.route("/")
@@ -799,6 +936,61 @@ def logs():
 @app.route("/settings")
 def settings_page():
     return render_template("settings.html")
+
+
+@app.route("/notifications")
+def notifications_page():
+    return render_template("notifications.html")
+
+
+@app.route("/api/weather")
+def api_weather():
+    return jsonify(weather_payload())
+
+
+@app.route("/api/places")
+def api_places():
+    query = request.args.get("q", "").strip()
+    if len(query) < 2:
+        return jsonify({"places": []})
+    try:
+        return jsonify({"places": weather.search_places(query)})
+    except Exception as exc:
+        app.logger.warning("Place search failed: %s", exc)
+        return jsonify({"places": [], "error": "Could not reach the place search. Check the internet connection."}), 502
+
+
+@app.route("/api/location", methods=["POST"])
+def api_location():
+    payload = request.get_json(force=True)
+    try:
+        latitude, longitude = float(payload["latitude"]), float(payload["longitude"])
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Latitude and longitude must be numbers."}), 400
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return jsonify({"ok": False, "error": "Latitude must be -90 to 90 and longitude -180 to 180."}), 400
+    name = str(payload.get("name") or "").strip()[:120] or f"{latitude:.2f}, {longitude:.2f}"
+    with _weather_lock:
+        _settings.update({"location_name": name, "latitude": latitude, "longitude": longitude})
+    save_settings()
+    _weather_wake.set()
+    return jsonify({"ok": True, "location_name": name, "latitude": latitude, "longitude": longitude})
+
+
+@app.route("/api/notifications")
+def api_notifications():
+    with _notifications_lock:
+        rows = [dict(n) for n in _notifications]
+    return jsonify({"data": rows, "unread": sum(not n["read"] for n in rows)})
+
+
+@app.route("/api/notifications/read", methods=["POST"])
+def api_notifications_read():
+    with _notifications_lock:
+        for row in _notifications:
+            row["read"] = True
+        save_notifications()
+    return jsonify({"ok": True})
 
 
 @app.route("/api/reading")
@@ -824,7 +1016,7 @@ def api_logs():
 def api_settings():
     if request.method == "POST":
         payload = request.get_json(force=True)
-        allowed = set(_settings)
+        allowed = set(_settings) - set(LOCATION_KEYS)  # those go through /api/location
         old_ratio = _settings["battery_voltage_ratio"]
         for key, value in payload.items():
             if key in allowed:

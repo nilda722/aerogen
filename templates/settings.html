@@ -82,7 +82,7 @@
         <input id="interval-input" type="range" min="1" max="60" step="1" oninput="intervalDisp.textContent=this.value+' s'">
       </div>
       <div style="display:flex; align-items:center; justify-content:space-between; padding-top:0.875rem; border-top:1px solid #f8fafc;">
-        <div><div style="font-size:0.875rem; font-weight:600; color:#374151;">Data Logging</div><div style="font-size:0.75rem; color:#94a3b8; margin-top:0.125rem;">Save readings to Supabase when configured, otherwise memory</div></div>
+        <div><div style="font-size:0.875rem; font-weight:600; color:#374151;">Data Logging</div><div style="font-size:0.75rem; color:#94a3b8; margin-top:0.125rem;">Save one averaged row per minute to Supabase when configured, otherwise keep recent readings in memory</div></div>
         <label class="toggle"><input type="checkbox" id="log-toggle"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
       </div>
     </div>

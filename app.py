@@ -2,8 +2,11 @@ import json
 import os
 import platform
 import shutil
+import signal
+import sys
 import threading
 import time
+from collections import deque
 import RPi.GPIO as GPIO
 from datetime import datetime, timedelta, timezone
 
@@ -26,6 +29,20 @@ except Exception as exc:
     HARDWARE_IMPORT_ERROR = str(exc)
 
 
+def load_env_file():
+    """Read KEY=VALUE lines from .env next to app.py. Real environment variables win."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, "r", encoding="utf-8") as fh:
+        for line in fh:
+            key, sep, value = line.strip().partition("=")
+            if sep and not key.startswith("#"):
+                os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+load_env_file()
+
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
 SUPABASE_AVAILABLE = bool(SUPABASE_URL and SUPABASE_KEY)
@@ -36,7 +53,8 @@ try:
         _sb = create_client(SUPABASE_URL, SUPABASE_KEY)
     else:
         _sb = None
-except Exception:
+except Exception as exc:
+    app.logger.warning("Supabase is configured but could not start: %s", exc)
     _sb = None
     SUPABASE_AVAILABLE = False
 
@@ -97,7 +115,9 @@ _adc_lock = threading.Lock()
 
 _last_probe = {"time": 0.0, "status": None}
 _last_read = {"time": 0.0, "data": None}
-_last_log_time = 0.0
+# One reading at a time, whether from the background reader or a request.
+_reading_lock = threading.Lock()
+_reader_running = False
 
 
 def _env_mode():
@@ -460,16 +480,38 @@ def supabase_status():
     }
 
 
+# Supabase gets one averaged row per minute; a row per reading would fill the
+# free plan's 500 MB in weeks. Rows wait here while the internet is down.
+UPLOAD_EVERY_S = 60
+_minute_rows = []
+_minute_started = 0.0
+_upload_queue = deque(maxlen=10000)
+
+
+def average_rows(rows):
+    row = {"timestamp": rows[-1]["timestamp"], "mode": rows[-1]["mode"]}
+    for key in ("turbine_current", "solar_current", "battery_voltage", "battery_soc"):
+        values = [r[key] for r in rows if r.get(key) is not None]
+        row[key] = round(sum(values) / len(values), 3) if values else None
+    return row
+
+
+def queue_for_upload(data):
+    global _minute_started
+    now = time.monotonic()
+    if not _minute_rows:
+        _minute_started = now
+    _minute_rows.append({k: data.get(k) for k in LOG_FIELDS})
+    if now - _minute_started >= UPLOAD_EVERY_S:
+        _upload_queue.append(average_rows(_minute_rows))
+        _minute_rows.clear()
+
+
 def log_reading(data):
     if not _settings.get("logging_enabled"):
         return
     if _sb:
-        try:
-            payload = {k: data.get(k) for k in LOG_FIELDS}
-            _sb.table("aerogen_logs").insert(payload).execute()
-            return
-        except Exception as exc:
-            app.logger.warning("Supabase insert failed: %s", exc)
+        queue_for_upload(data)
     _memory_log.append({k: data.get(k) for k in LOG_FIELDS})
     if len(_memory_log) > 5000:
         _memory_log.pop(0)
@@ -481,13 +523,18 @@ def fetch_logs(page=1, per_page=50):
             result = (
                 _sb.table("aerogen_logs")
                 .select("*", count="exact")
-                .order("created_at", desc=True)
+                .order("timestamp", desc=True)
                 .range((page - 1) * per_page, page * per_page - 1)
                 .execute()
             )
             return {"data": [with_total(row) for row in result.data], "count": result.count}
-        except Exception:
-            pass
+        except Exception as exc:
+            app.logger.warning("Supabase log read failed: %s", exc)
+    return fetch_recent(page, per_page)
+
+
+def fetch_recent(page=1, per_page=50):
+    """Readings held in memory since the app started."""
     data = list(reversed(_memory_log))
     start = (page - 1) * per_page
     return {"data": [with_total(row) for row in data[start : start + per_page]], "count": len(data)}
@@ -542,16 +589,22 @@ def fetch_daily_summary():
     start, end = today_utc_bounds()
     if _sb:
         try:
-            result = (
-                _sb.table("aerogen_logs")
-                .select("timestamp,turbine_current,solar_current,battery_soc")
-                .gte("timestamp", start.isoformat())
-                .lt("timestamp", end.isoformat())
-                .execute()
-            )
-            return summarize_rows(result.data or [])
-        except Exception:
-            pass
+            rows = []
+            while True:  # Supabase returns at most 1000 rows per request
+                page = (
+                    _sb.table("aerogen_logs")
+                    .select("timestamp,turbine_current,solar_current,battery_soc")
+                    .gte("timestamp", start.isoformat())
+                    .lt("timestamp", end.isoformat())
+                    .order("timestamp")
+                    .range(len(rows), len(rows) + 999)
+                    .execute()
+                ).data or []
+                rows.extend(page)
+                if len(page) < 1000:
+                    return summarize_rows(rows)
+        except Exception as exc:
+            app.logger.warning("Supabase summary failed: %s", exc)
 
     today_rows = []
     for row in _memory_log:
@@ -561,20 +614,158 @@ def fetch_daily_summary():
     return summarize_rows(today_rows)
 
 
-def get_reading(force=False):
-    global _last_log_time
-    now = time.time()
-    interval = int(_settings.get("sampling_interval", 2))
-    if force or _last_read["data"] is None or (now - _last_read["time"]) >= interval:
+# Energy per local day: {"2026-12-28": {"solar_wh": 45.1, "turbine_wh": 3.2}}.
+# Kept on the Pi so it works offline, and copied to Supabase.
+ENERGY_FILE = os.environ.get(
+    "AEROGEN_ENERGY_FILE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "aerogen_energy.json")
+)
+_energy_lock = threading.Lock()
+_energy_days = {}
+_energy_last_time = None
+
+
+def load_energy():
+    if not os.path.exists(ENERGY_FILE):
+        return
+    try:
+        with open(ENERGY_FILE, "r", encoding="utf-8") as fh:
+            saved = json.load(fh)
+        for day, row in saved.items():
+            _energy_days[day] = {"solar_wh": float(row["solar_wh"]), "turbine_wh": float(row["turbine_wh"])}
+    except Exception as exc:
+        app.logger.warning("Could not load energy totals: %s", exc)
+        os.replace(ENERGY_FILE, ENERGY_FILE + ".bad")  # keep it, rather than overwrite it
+
+
+def save_energy():
+    with _energy_lock:
+        # Write then swap, so a power cut cannot leave a half-written file.
+        with open(ENERGY_FILE + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(_energy_days, fh, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(ENERGY_FILE + ".tmp", ENERGY_FILE)
+
+
+def today_key():
+    return datetime.now().astimezone().date().isoformat()
+
+
+def record_energy(data):
+    """Add watts x time since the last reading to today's totals."""
+    global _energy_last_time
+    now = time.monotonic()
+    elapsed = None if _energy_last_time is None else now - _energy_last_time
+    _energy_last_time = now
+    # After a long gap the power in between is unknown, so do not guess it.
+    longest_gap = max(30, 3 * int(_settings.get("sampling_interval", 2)))
+    if elapsed is None or elapsed > longest_gap:
+        return
+    with _energy_lock:
+        day = _energy_days.setdefault(today_key(), {"solar_wh": 0.0, "turbine_wh": 0.0})
+        for source in ("solar", "turbine"):
+            watts = data.get(source + "_power")
+            if watts is not None and watts > 0:
+                day[source + "_wh"] += watts * elapsed / 3600.0
+
+
+def energy_summary():
+    with _energy_lock:
+        today = _energy_days.get(today_key(), {})
+        result = {"since": min(_energy_days) if _energy_days else None}
+        for source in ("solar", "turbine"):
+            key = source + "_wh"
+            result[source + "_today_wh"] = round(today.get(key, 0.0), 2)
+            result[source + "_total_wh"] = round(sum(day[key] for day in _energy_days.values()), 2)
+    result["today_wh"] = round(result["solar_today_wh"] + result["turbine_today_wh"], 2)
+    result["total_wh"] = round(result["solar_total_wh"] + result["turbine_total_wh"], 2)
+    return result
+
+
+def restore_energy():
+    """Merge totals already in Supabase, e.g. after the SD card was replaced."""
+    rows = _sb.table("aerogen_energy").select("day,solar_wh,turbine_wh").order("day", desc=True).execute().data or []
+    with _energy_lock:
+        for row in rows:
+            day = _energy_days.setdefault(row["day"], {"solar_wh": 0.0, "turbine_wh": 0.0})
+            for key in ("solar_wh", "turbine_wh"):
+                day[key] = max(day[key], float(row[key]))  # totals only ever grow
+
+
+def upload_pending():
+    while _upload_queue:
+        batch = list(_upload_queue)[:500]
+        # Upsert, so retrying after a lost reply cannot create duplicates.
+        _sb.table("aerogen_logs").upsert(batch, on_conflict="timestamp").execute()
+        for _ in batch:
+            _upload_queue.popleft()
+    with _energy_lock:
+        # Yesterday too, for energy added just before midnight.
+        rows = [
+            {"day": day, "solar_wh": round(_energy_days[day]["solar_wh"], 3), "turbine_wh": round(_energy_days[day]["turbine_wh"], 3)}
+            for day in sorted(_energy_days)[-2:]
+        ]
+    if rows:
+        _sb.table("aerogen_energy").upsert(rows, on_conflict="day").execute()
+
+
+def storage_loop():
+    """Save and upload once a minute, apart from the reader so a slow network cannot delay the relay."""
+    restored = False
+    while True:
+        if _sb:
+            try:
+                if not restored:
+                    restore_energy()
+                    restored = True
+                upload_pending()
+            except Exception as exc:
+                app.logger.warning("Supabase upload failed, will retry: %s", exc)
+        try:
+            save_energy()
+        except OSError as exc:
+            app.logger.warning("Could not save energy totals: %s", exc)
+        time.sleep(UPLOAD_EVERY_S)
+
+
+def take_reading():
+    with _reading_lock:
         data = read_sensors()
-        _last_read.update({"time": now, "data": data})
-    if _last_read["data"] is not None and (now - _last_log_time) >= interval:
-        log_reading(_last_read["data"])
-        _last_log_time = now
-    return _last_read["data"]
+        _last_read.update({"time": time.time(), "data": data})
+        record_energy(data)
+        log_reading(data)
+        return data
+
+
+def reader_loop():
+    """Read the sensors and drive the relay even when no browser is open."""
+    while True:
+        started = time.monotonic()
+        try:
+            take_reading()
+        except Exception as exc:
+            app.logger.error("Background reading failed: %s", exc)
+        interval = max(1, int(_settings.get("sampling_interval", 2)))
+        time.sleep(max(0.1, interval - (time.monotonic() - started)))
+
+
+def start_background():
+    global _reader_running
+    _reader_running = True
+    threading.Thread(target=reader_loop, name="reader", daemon=True).start()
+    threading.Thread(target=storage_loop, name="storage", daemon=True).start()
+
+
+def get_reading():
+    data = _last_read["data"]
+    interval = int(_settings.get("sampling_interval", 2))
+    if data is not None and (_reader_running or time.time() - _last_read["time"] < interval):
+        return data
+    return take_reading()
 
 
 load_saved_settings()
+load_energy()
 
 
 @app.route("/")
@@ -594,7 +785,12 @@ def settings_page():
 
 @app.route("/api/reading")
 def api_reading():
-    return jsonify(get_reading(force=request.args.get("fresh", "0") == "1"))
+    return jsonify({**get_reading(), "energy": energy_summary()})
+
+
+@app.route("/api/recent")
+def api_recent():
+    return jsonify(fetch_recent(per_page=int(request.args.get("per_page", 8))))
 
 
 @app.route("/api/logs")
@@ -642,19 +838,21 @@ def health():
 
 
 if __name__ == "__main__":
+    # Let "kill"/"pkill" run the cleanup below; by default Python skips it.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         if RELAY_TEST_MODE:
             run_relay_test()
         else:
+            start_background()
             app.run(
                 host="0.0.0.0",
                 port=5000,
                 debug=False
             )
     finally:
+        _reading_lock.acquire(timeout=5)  # stop the reader from switching the relay back on
         GPIO.output(RELAY_PIN, GPIO.LOW)
         GPIO.cleanup()
-
-
-
-
+        if not RELAY_TEST_MODE:
+            save_energy()

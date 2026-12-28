@@ -58,8 +58,10 @@ def get_json(url, params=None):
         return json.load(response)
 
 
-def condition(code):
+def condition(code, night=False):
     text, icon = CONDITIONS.get(code, ("Unknown", "❔"))
+    if night and code in (0, 1, 2):
+        icon = "🌙"
     return {"text": text, "icon": icon}
 
 
@@ -330,7 +332,7 @@ def charging_advice(forecast, soc, now):
 
 def summary(forecast, now):
     """What the dashboard shows."""
-    hours = [{**h, **condition(h["code"]), "label": "Now" if i == 0 else clock(start_of(h))}
+    hours = [{**h, **condition(h["code"], night=not h["sun"]), "label": "Now" if i == 0 else clock(start_of(h))}
              for i, h in enumerate(upcoming(forecast, now, 24))]
     days = [{**d, **condition(d["code"]),
              "label": "Today" if d["date"] == now.date().isoformat() else datetime.fromisoformat(d["date"]).strftime("%a")}
@@ -339,7 +341,7 @@ def summary(forecast, now):
     return {
         "current": {
             "temperature": current["temperature_2m"], "wind": current["wind_speed_10m"],
-            "gust": current["wind_gusts_10m"], **condition(current["weather_code"]),
+            "gust": current["wind_gusts_10m"], **condition(current["weather_code"], night=bool(hours) and not hours[0]["sun"]),
         },
         "hours": hours,
         "days": days,

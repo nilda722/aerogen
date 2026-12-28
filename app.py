@@ -368,6 +368,24 @@ def battery_soc_from_voltage(voltage):
             return low_soc + position * (high_soc - low_soc)
     return None
 
+
+# The table is nearly flat between 40% and 80% (0.18 V), so small voltage flicker
+# would swing the percentage. Use the average voltage of the last few minutes.
+SOC_WINDOW_S = 300
+_soc_voltages = deque()
+
+
+def smoothed_battery_voltage(voltage):
+    now = time.monotonic()
+    if voltage is not None:
+        _soc_voltages.append((now, voltage))
+    while _soc_voltages and now - _soc_voltages[0][0] > SOC_WINDOW_S:
+        _soc_voltages.popleft()
+    if voltage is None:
+        return None
+    return sum(v for _, v in _soc_voltages) / len(_soc_voltages)
+
+
 def total_current(turbine_i, solar_i):
     values = [i for i in (turbine_i, solar_i) if i is not None]
     return sum(values) if values else None
@@ -388,7 +406,7 @@ def package_reading(turbine_i, solar_i, battery_v, mode):
 
     total_i = total_current(turbine_i, solar_i)
 
-    battery_soc = battery_soc_from_voltage(battery_v)
+    battery_soc = battery_soc_from_voltage(smoothed_battery_voltage(battery_v))
 
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -807,9 +825,13 @@ def api_settings():
     if request.method == "POST":
         payload = request.get_json(force=True)
         allowed = set(_settings)
+        old_ratio = _settings["battery_voltage_ratio"]
         for key, value in payload.items():
             if key in allowed:
                 _settings[key] = value
+        if _settings["battery_voltage_ratio"] != old_ratio:
+            with _reading_lock:
+                _soc_voltages.clear()  # those voltages used the old ratio
         save_settings()
         probe_status(force=True)
         return jsonify({"ok": True, "settings": _settings})

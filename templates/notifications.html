@@ -3,17 +3,17 @@
 
 {% block head %}
 <style>
-  .note { display:flex; gap:0.875rem; padding:1rem 1.5rem; border-bottom:1px solid #f1f5f9; }
+  .note { display:flex; gap:0.875rem; padding:1rem 1.5rem; border-bottom:1px solid var(--line-soft); }
   .note:last-child { border-bottom:none; }
-  .note-unread { background:#f8fafc; }
+  .note-unread { background:var(--subtle); }
   .note-level { flex:0 0 5.2rem; }
   .level { display:inline-block; padding:0.2rem 0.6rem; border-radius:9999px; font-size:0.7rem; font-weight:700; }
-  .level-info { background:#dbeafe; color:#1e40af; }
-  .level-warning { background:#fef3c7; color:#92400e; }
-  .level-danger { background:#fee2e2; color:#b91c1c; }
-  .note-title { font-size:0.9rem; font-weight:600; color:#0f172a; }
-  .note-text { font-size:0.85rem; color:#475569; margin:0.2rem 0 0; line-height:1.5; }
-  .note-time { font-size:0.72rem; color:#94a3b8; margin-top:0.35rem; font-family:'JetBrains Mono',monospace; }
+  .level-info { background:var(--blue-bg); color:var(--blue-strong); }
+  .level-warning { background:var(--amber-bg); color:var(--amber-strong); }
+  .level-danger { background:var(--red-bg); color:var(--red-text); }
+  .note-title { font-size:0.9rem; font-weight:600; color:var(--text); }
+  .note-text { font-size:0.85rem; color:var(--text-3); margin:0.2rem 0 0; line-height:1.5; }
+  .note-time { font-size:0.72rem; color:var(--faint); margin-top:0.35rem; font-family:'JetBrains Mono',monospace; }
 </style>
 {% endblock %}
 
@@ -23,10 +23,10 @@
     <h1 class="page-title">Alerts</h1>
     <p class="page-sub">Typhoon, rain, thunderstorm and strong wind alerts for your location</p>
   </div>
-  <button id="read-btn" onclick="markRead()" hidden style="padding:0.5rem 0.9rem; border-radius:0.5rem; border:1px solid #16a34a; background:white; color:#15803d; font-size:0.85rem; font-weight:700; cursor:pointer;">Mark all as read</button>
+  <button id="read-btn" onclick="markRead()" hidden style="padding:0.5rem 0.9rem; border-radius:0.5rem; border:1px solid var(--green); background:var(--card); color:var(--green-text); font-size:0.85rem; font-weight:700; cursor:pointer;">Mark all as read</button>
 </div>
-<div id="notes" class="card" style="overflow:hidden;"><p style="padding:2rem; text-align:center; color:#94a3b8; margin:0;">Loading...</p></div>
-<p style="font-size:0.75rem; color:#94a3b8; margin-top:0.75rem;">These alerts come from forecasts and can be late or wrong. For typhoons, always follow your official weather bureau.</p>
+<div id="notes" class="card" style="overflow:hidden;"><p style="padding:2rem; text-align:center; color:var(--faint); margin:0;">Loading...</p></div>
+<p style="font-size:0.75rem; color:var(--faint); margin-top:0.75rem;">These alerts come from forecasts and can be late or wrong. For typhoons, always follow your official weather bureau.</p>
 {% endblock %}
 
 {% block scripts %}
@@ -39,9 +39,9 @@ async function loadNotes() {
   document.getElementById('read-btn').hidden = !n.unread;
   document.getElementById('notes').innerHTML = n.data.map(row => `<div class="note ${row.read ? '' : 'note-unread'}">
     <div class="note-level"><span class="level level-${esc(row.level)}">${LEVELS[row.level] || 'Info'}</span></div>
-    <div><div class="note-title">${esc(row.title)}${row.read ? '' : ' <span style="color:#dc2626; font-size:0.7rem;">New</span>'}</div>
+    <div><div class="note-title">${esc(row.title)}${row.read ? '' : ' <span style="color:var(--red); font-size:0.7rem;">New</span>'}</div>
     <p class="note-text">${esc(row.message)}</p><div class="note-time">${fmtTime(row.created_at)}</div></div>
-  </div>`).join('') || '<p style="padding:2rem; text-align:center; color:#94a3b8; margin:0;">No alerts right now. They appear here once a location is set in Settings.</p>';
+  </div>`).join('') || '<p style="padding:2rem; text-align:center; color:var(--faint); margin:0;">No alerts right now. They appear here once a location is set in Settings.</p>';
 }
 
 async function markRead() {

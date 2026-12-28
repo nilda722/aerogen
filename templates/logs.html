@@ -3,10 +3,9 @@
 
 {% block head %}
 <style>
-  .page-btn { padding:0.35rem 0.75rem; border-radius:0.5rem; font-size:0.8rem; border:1px solid #e2e8f0; background:white; color:#64748b; cursor:pointer; transition:all 0.15s; }
-  .page-btn:hover:not(:disabled) { border-color:#86efac; color:#16a34a; }
+  .page-btn { padding:0.35rem 0.75rem; border-radius:0.5rem; font-size:0.8rem; border:1px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer; transition:all 0.15s; }
+  .page-btn:hover:not(:disabled) { border-color:var(--green-line); color:var(--green); }
   .page-btn:disabled { opacity:0.4; cursor:not-allowed; }
-  .stat-card { background:white; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1rem 1.25rem; text-align:center; }
 </style>
 {% endblock %}
 
@@ -16,30 +15,30 @@
     <h1 class="page-title">Sensor Logs</h1>
     <p class="page-sub">Saved solar, wind and battery readings</p>
   </div>
-  <button onclick="exportCSV()" style="display:flex; align-items:center; gap:0.5rem; padding:0.5rem 1rem; border-radius:0.5rem; background:#16a34a; color:white; font-size:0.875rem; font-weight:600; border:none; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='#15803d'" onmouseout="this.style.background='#16a34a'">
+  <button onclick="exportCSV()" style="display:flex; align-items:center; gap:0.5rem; padding:0.5rem 1rem; border-radius:0.5rem; background:#15803d; color:white; font-size:0.875rem; font-weight:600; border:none; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='#166534'" onmouseout="this.style.background='#15803d'">
     <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 4v11"/></svg>
     Export CSV
   </button>
 </div>
 
 <div class="grid-4">
-  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Readings today</div><div id="stat-total" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#0f172a;">-</div></div>
-  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average solar</div><div id="stat-solar" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#b45309;">-</div></div>
-  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average wind</div><div id="stat-turbine" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#15803d;">-</div></div>
-  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average battery</div><div id="stat-soc" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#1d4ed8;">-</div></div>
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Readings today</div><div id="stat-total" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:var(--text);">-</div></div>
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average solar</div><div id="stat-solar" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:var(--amber-text);">-</div></div>
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average wind</div><div id="stat-turbine" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:var(--green-text);">-</div></div>
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average battery</div><div id="stat-soc" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:var(--blue-text);">-</div></div>
 </div>
 
 <div class="card" style="overflow:hidden;">
   <div style="overflow-x:auto;">
     <table class="data-table">
       <thead><tr><th>Time</th><th class="num">Solar (A)</th><th class="num">Wind (A)</th><th class="num">Total (A)</th><th class="num">Battery (V)</th><th class="num">Battery (%)</th></tr></thead>
-      <tbody id="log-tbody"><tr><td colspan="6" style="text-align:center;padding:3rem;color:#94a3b8;">Loading...</td></tr></tbody>
+      <tbody id="log-tbody"><tr><td colspan="6" style="text-align:center;padding:3rem;color:var(--faint);">Loading...</td></tr></tbody>
     </table>
   </div>
-  <div style="padding:0.875rem 1.25rem; border-top:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
-    <span id="page-info" style="font-size:0.72rem; color:#94a3b8; font-family:'JetBrains Mono',monospace;">-</span>
+  <div style="padding:0.875rem 1.25rem; border-top:1px solid var(--line-soft); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
+    <span id="page-info" style="font-size:0.72rem; color:var(--faint); font-family:'JetBrains Mono',monospace;">-</span>
     <div style="display:flex; align-items:center; gap:0.5rem;">
-      <label style="font-size:0.8rem; color:#64748b;">Rows <select id="per-page-sel" onchange="reloadLogs()" style="border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.35rem 0.5rem; background:white; color:#374151;"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></label>
+      <label style="font-size:0.8rem; color:var(--muted);">Rows <select id="per-page-sel" onchange="reloadLogs()" style="border:1px solid var(--line); border-radius:0.5rem; padding:0.35rem 0.5rem; background:var(--card); color:var(--text-2);"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></label>
       <button id="btn-prev" class="page-btn" onclick="changePage(-1)">Prev</button><button id="btn-next" class="page-btn" onclick="changePage(1)">Next</button></div>
   </div>
 </div>
@@ -78,12 +77,12 @@ async function loadLogs() {
 function renderTable(rows, pp) {
   const tbody = document.getElementById('log-tbody');
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:3rem;color:#94a3b8;">No records found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:3rem;color:var(--faint);">No records found.</td></tr>';
   } else {
     tbody.innerHTML = rows.map(row => `<tr>
       <td>${fmtTime(row.timestamp)}</td>
-      <td class="num" style="color:#b45309;">${fmtNum(row.solar_current, 2)}</td>
-      <td class="num" style="color:#15803d;">${fmtNum(row.turbine_current, 2)}</td>
+      <td class="num" style="color:var(--amber-text);">${fmtNum(row.solar_current, 2)}</td>
+      <td class="num" style="color:var(--green-text);">${fmtNum(row.turbine_current, 2)}</td>
       <td class="num">${fmtNum(row.total_current, 2)}</td>
       <td class="num">${fmtNum(row.battery_voltage, 2)}</td>
       <td class="num">${fmtUnit(row.battery_soc, 0, '%')}</td>

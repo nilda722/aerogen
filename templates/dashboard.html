@@ -4,30 +4,34 @@
 {% block head %}
 <style>
   .hero { display:flex; align-items:baseline; gap:0.4rem; margin-bottom:1rem; }
-  .hero-val { font-family:'JetBrains Mono',monospace; font-size:2.1rem; font-weight:700; line-height:1; color:#0f172a; }
-  .hero-unit { font-size:1rem; font-weight:500; color:#94a3b8; }
-  .stat-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.5rem 0; border-bottom:1px solid #f1f5f9; }
+  .hero-val { font-family:'JetBrains Mono',monospace; font-size:2.1rem; font-weight:700; line-height:1; color:var(--text); }
+  .hero-unit { font-size:1rem; font-weight:500; color:var(--faint); }
+  .stat-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.5rem 0; border-bottom:1px solid var(--line-soft); }
   .stat-row:last-child { border-bottom:none; padding-bottom:0; }
-  .stat-key { font-size:0.82rem; color:#64748b; }
-  .stat-val { font-family:'JetBrains Mono',monospace; font-size:0.85rem; font-weight:600; color:#0f172a; white-space:nowrap; }
-  .batt-bar-track { height:10px; border-radius:9999px; background:#e2e8f0; overflow:hidden; margin-bottom:0.75rem; }
+  .stat-row:has(+ .share-bar) { border-bottom:none; }
+  .stat-key { font-size:0.82rem; color:var(--muted); }
+  .stat-val { font-family:'JetBrains Mono',monospace; font-size:0.85rem; font-weight:600; color:var(--text); white-space:nowrap; }
+  .batt-bar-track { height:10px; border-radius:9999px; background:var(--line); overflow:hidden; flex:1 1 10rem; }
+  .batt-strip { display:flex; align-items:center; flex-wrap:wrap; gap:0.75rem 1.25rem; margin-bottom:0.5rem; }
+  .share-bar { display:flex; height:10px; border-radius:9999px; background:var(--line); overflow:hidden; margin:0.9rem 0 0.6rem; }
+  .share-bar div { width:0; transition:width 0.5s ease; }
   .batt-bar-fill { height:100%; border-radius:9999px; transition:width 1s ease, background 0.5s ease; }
   .weather-top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:1.5rem; }
   @media (max-width:760px) { .weather-top { grid-template-columns:minmax(0,1fr); } }
-  .advice { border-radius:0.75rem; padding:1rem 1.125rem; border:1px solid #e2e8f0; background:#f8fafc; }
-  .advice-good { background:#f0fdf4; border-color:#bbf7d0; }
-  .advice-act  { background:#fffbeb; border-color:#fde68a; }
-  .advice-title { font-size:1rem; font-weight:700; color:#0f172a; }
-  .advice-text { font-size:0.85rem; color:#475569; margin:0.3rem 0 0; line-height:1.5; }
-  .storm { border-radius:0.75rem; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; }
+  .advice { border-radius:0.75rem; padding:1rem 1.125rem; border:1px solid var(--line); background:var(--subtle); }
+  .advice-good { background:var(--green-soft); border-color:var(--green-line); }
+  .advice-act  { background:var(--amber-soft); border-color:var(--amber-line); }
+  .advice-title { font-size:1rem; font-weight:700; color:var(--text); }
+  .advice-text { font-size:0.85rem; color:var(--text-3); margin:0.3rem 0 0; line-height:1.5; }
+  .storm { border-radius:0.75rem; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem; background:var(--red-soft); border:1px solid var(--red-line); color:var(--red-text); }
   .hour-strip { display:flex; gap:0.375rem; overflow-x:auto; padding-bottom:0.5rem; }
-  .hour { flex:0 0 66px; text-align:center; padding:0.55rem 0.25rem; border-radius:0.625rem; background:#f8fafc; font-size:0.72rem; color:#64748b; }
+  .hour { flex:0 0 66px; text-align:center; padding:0.55rem 0.25rem; border-radius:0.625rem; background:var(--subtle); font-size:0.72rem; color:var(--muted); }
   .hour-icon { font-size:1.2rem; line-height:1.6rem; }
-  .hour-temp { font-family:'JetBrains Mono',monospace; font-weight:600; color:#0f172a; font-size:0.8rem; }
-  .hour-rain { color:#2563eb; font-family:'JetBrains Mono',monospace; }
-  .sun-track { height:5px; border-radius:9999px; background:#e2e8f0; margin:0.4rem 0.4rem 0; overflow:hidden; }
-  .sun-fill { height:100%; background:#f59e0b; }
-  .day-row { display:grid; grid-template-columns:3rem 1.5rem minmax(0,1fr) 2.6rem 4.2rem 3rem; gap:0.5rem; align-items:center; padding:0.45rem 0; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#475569; }
+  .hour-temp { font-family:'JetBrains Mono',monospace; font-weight:600; color:var(--text); font-size:0.8rem; }
+  .hour-rain { color:var(--blue); font-family:'JetBrains Mono',monospace; }
+  .sun-track { height:5px; border-radius:9999px; background:var(--line); margin:0.4rem 0.4rem 0; overflow:hidden; }
+  .sun-fill { height:100%; background:var(--sun); }
+  .day-row { display:grid; grid-template-columns:3rem 1.5rem minmax(0,1fr) 2.6rem 4.2rem 3rem; gap:0.5rem; align-items:center; padding:0.45rem 0; border-bottom:1px solid var(--line-soft); font-size:0.82rem; color:var(--text-3); }
   .day-row .mono { font-size:0.75rem; text-align:right; white-space:nowrap; }
   .day-row .sun-track { margin:0; }
   .day-row:last-child { border-bottom:none; }
@@ -40,13 +44,13 @@
     <h1 class="page-title">Energy Dashboard</h1>
     <p class="page-sub">Live solar, wind and battery readings</p>
   </div>
-  <span id="last-updated" style="font-size:0.75rem; color:#64748b;">-</span>
+  <span id="last-updated" style="font-size:0.75rem; color:var(--muted);">-</span>
 </div>
 
-<div class="grid-3" style="margin-bottom:0.5rem;">
+<div class="grid-3">
   <div class="card card-pad">
-    <div class="card-head"><span class="section-label">Solar panel</span><svg width="18" height="18" fill="none" stroke="#d97706" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg></div>
-    <div class="hero"><span id="solar-amps" class="hero-val" style="color:#d97706;">-</span><span class="hero-unit">A</span></div>
+    <div class="card-head"><span class="section-label">Solar panel</span><svg width="18" height="18" fill="none" stroke="var(--amber)" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg></div>
+    <div class="hero"><span id="solar-amps" class="hero-val" style="color:var(--amber);">-</span><span class="hero-unit">A</span></div>
     <div class="stat-row"><span class="stat-key">Charging power</span><span id="solar-watts" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Energy today</span><span id="solar-wh-today" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Energy total</span><span id="solar-wh-total" class="stat-val">-</span></div>
@@ -54,8 +58,8 @@
     <div class="stat-row"><span class="stat-key">Recent average</span><span id="solar-avg" class="stat-val">-</span></div>
   </div>
   <div class="card card-pad">
-    <div class="card-head"><span class="section-label">Wind turbine</span><svg width="18" height="18" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h10a3 3 0 10-3-3M3 12h15a3 3 0 11-3 3M3 16h7a3 3 0 11-3 3"/></svg></div>
-    <div class="hero"><span id="turbine-amps" class="hero-val" style="color:#15803d;">-</span><span class="hero-unit">A</span></div>
+    <div class="card-head"><span class="section-label">Wind turbine</span><svg width="18" height="18" fill="none" stroke="var(--green-text)" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h10a3 3 0 10-3-3M3 12h15a3 3 0 11-3 3M3 16h7a3 3 0 11-3 3"/></svg></div>
+    <div class="hero"><span id="turbine-amps" class="hero-val" style="color:var(--green-text);">-</span><span class="hero-unit">A</span></div>
     <div class="stat-row"><span class="stat-key">Charging power</span><span id="turbine-watts" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Energy today</span><span id="turbine-wh-today" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Energy total</span><span id="turbine-wh-total" class="stat-val">-</span></div>
@@ -63,20 +67,29 @@
     <div class="stat-row"><span class="stat-key">Recent average</span><span id="turbine-avg" class="stat-val">-</span></div>
   </div>
   <div class="card card-pad">
-    <div class="card-head"><span class="section-label">Battery and total charging</span><svg width="18" height="18" fill="none" stroke="#2563eb" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/></svg></div>
-    <div class="hero"><span id="batt-soc" class="hero-val">-</span><span id="batt-v" class="hero-unit" style="margin-left:auto;">-</span></div>
-    <div class="batt-bar-track"><div id="batt-bar-fill" class="batt-bar-fill" style="width:0%;"></div></div>
-    <div class="stat-row"><span class="stat-key">Charging current</span><span id="total-amps" class="stat-val">-</span></div>
+    <div class="card-head"><span class="section-label">Solar and wind combined</span><svg width="18" height="18" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div>
+    <div class="hero"><span id="total-amps" class="hero-val">-</span><span class="hero-unit">A</span></div>
     <div class="stat-row"><span class="stat-key">Charging power</span><span id="total-watts" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Energy today</span><span id="wh-today" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Energy total</span><span id="wh-total" class="stat-val">-</span></div>
+    <div class="share-bar"><div id="seg-solar" style="background:var(--sun);"></div><div id="seg-wind" style="background:var(--green);"></div></div>
+    <div style="display:flex; justify-content:space-between; font-size:0.82rem; color:var(--muted);">
+      <span>Solar <strong id="pct-solar" style="color:var(--amber-text);">-</strong></span>
+      <span>Wind <strong id="pct-wind" style="color:var(--green-text);">-</strong></span>
+    </div>
   </div>
 </div>
-<p style="font-size:0.75rem; color:#64748b; margin:0 0 1.25rem;">Power and energy are estimates: battery voltage x amps.<span id="energy-since"></span></p>
+<div class="card card-pad batt-strip">
+  <div style="display:flex; align-items:center; gap:0.5rem;"><svg width="18" height="18" fill="none" stroke="var(--blue)" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/></svg><span class="section-label">Battery</span></div>
+  <span id="batt-soc" class="hero-val">-</span>
+  <div class="batt-bar-track"><div id="batt-bar-fill" class="batt-bar-fill" style="width:0%;"></div></div>
+  <span id="batt-v" class="stat-val" style="font-size:1rem;">-</span>
+</div>
+<p style="font-size:0.75rem; color:var(--muted); margin:0 0 1.25rem;">Power and energy are estimates: battery voltage x amps.<span id="energy-since"></span></p>
 
 <div class="card card-pad" style="margin-bottom:1rem;">
-  <div class="card-head"><span class="section-label">Weather and charging forecast</span><span id="weather-place" style="font-size:0.8rem; color:#64748b; text-align:right;"></span></div>
-  <div id="weather-body" style="font-size:0.875rem; color:#64748b;">Loading weather...</div>
+  <div class="card-head"><span class="section-label">Weather and charging forecast</span><span id="weather-place" style="font-size:0.8rem; color:var(--muted); text-align:right;"></span></div>
+  <div id="weather-body" style="font-size:0.875rem; color:var(--muted);">Loading weather...</div>
 </div>
 
 <div class="card card-pad" style="margin-bottom:1rem;">
@@ -87,12 +100,12 @@
 <div class="card" style="overflow:hidden;">
   <div class="card-head" style="padding:1rem 1.5rem; margin:0;">
     <span class="section-label">Recent readings</span>
-    <a href="/logs" style="font-size:0.82rem; color:#15803d; font-weight:600; text-decoration:none;">View all</a>
+    <a href="/logs" style="font-size:0.82rem; color:var(--green-text); font-weight:600; text-decoration:none;">View all</a>
   </div>
   <div style="overflow-x:auto;">
     <table class="data-table">
       <thead><tr><th>Time</th><th class="num">Solar (A)</th><th class="num">Wind (A)</th><th class="num">Total (A)</th><th class="num">Battery</th></tr></thead>
-      <tbody id="recent-tbody"><tr><td colspan="5" style="text-align:center; padding:2rem; color:#64748b;">Loading...</td></tr></tbody>
+      <tbody id="recent-tbody"><tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--muted);">Loading...</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -100,13 +113,22 @@
 
 {% block scripts %}
 <script>
+const themeColor = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const currentChart = new Chart(document.getElementById('current-chart'), {
   type: 'line',
   data: { labels: [], datasets: [
     { label:'Wind (A)', data:[], borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,0.07)', borderWidth:2, tension:0.4, fill:true, pointRadius:0, pointHoverRadius:4 },
     { label:'Solar (A)', data:[], borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.07)', borderWidth:2, tension:0.4, fill:true, pointRadius:0, pointHoverRadius:4 },
   ]},
-  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:true, position:'top', labels:{ boxWidth:10, font:{size:11}, color:'#64748b' } }, tooltip:{ callbacks:{ label:(c) => `${c.dataset.label}: ${c.parsed.y == null ? '-' : c.parsed.y.toFixed(2)}` } } }, scales:{ x:{ ticks:{ color:'#94a3b8', maxTicksLimit:8, font:{family:'JetBrains Mono',size:10} }, grid:{color:'#f8fafc'} }, y:{ title:{ display:true, text:'Amps', color:'#94a3b8', font:{size:10} }, ticks:{ color:'#94a3b8', font:{family:'JetBrains Mono',size:10} }, grid:{color:'#f8fafc'}, suggestedMin:0 } }, animation:{ duration:300 } }
+  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:true, position:'top', labels:{ boxWidth:10, font:{size:11}, color:themeColor('--muted') } }, tooltip:{ callbacks:{ label:(c) => `${c.dataset.label}: ${c.parsed.y == null ? '-' : c.parsed.y.toFixed(2)}` } } }, scales:{ x:{ ticks:{ color:themeColor('--faint'), maxTicksLimit:8, font:{family:'JetBrains Mono',size:10} }, grid:{color:themeColor('--line-soft')} }, y:{ title:{ display:true, text:'Amps', color:themeColor('--faint'), font:{size:10} }, ticks:{ color:themeColor('--faint'), font:{family:'JetBrains Mono',size:10} }, grid:{color:themeColor('--line-soft')}, suggestedMin:0 } }, animation:{ duration:300 } }
+});
+
+document.addEventListener('themechange', () => {
+  const o = currentChart.options, { x, y } = o.scales;
+  o.plugins.legend.labels.color = themeColor('--muted');
+  x.ticks.color = y.ticks.color = y.title.color = themeColor('--faint');
+  x.grid.color = y.grid.color = themeColor('--line-soft');
+  currentChart.update('none');
 });
 
 const MAX = 60;
@@ -160,10 +182,19 @@ async function tick() {
   setText('batt-v', fmtUnit(r.battery_voltage, 2, ' V'));
   const bf = document.getElementById('batt-bar-fill');
   bf.style.width = hasValue(soc) ? soc + '%' : '0%';
-  bf.style.background = hasValue(soc) ? soc_color(soc) : '#cbd5e1';
-  document.getElementById('batt-soc').style.color = hasValue(soc) ? soc_color(soc) : '#94a3b8';
+  bf.style.background = hasValue(soc) ? soc_color(soc) : 'var(--line-strong)';
+  document.getElementById('batt-soc').style.color = hasValue(soc) ? soc_color(soc) : 'var(--faint)';
 
-  setText('total-amps', fmtUnit(r.total_current, 2, ' A'));
+  // Each source's share of the current; near-zero readings can dip below 0.
+  const solar = Math.max(0, r.solar_current || 0), wind = Math.max(0, r.turbine_current || 0);
+  const solarPct = solar + wind > 0 ? Math.round(solar / (solar + wind) * 100) : null;
+  const windPct = solarPct === null ? null : 100 - solarPct;
+  document.getElementById('seg-solar').style.width = (solarPct || 0) + '%';
+  document.getElementById('seg-wind').style.width = (windPct || 0) + '%';
+  setText('pct-solar', fmtUnit(solarPct, 0, '%'));
+  setText('pct-wind', fmtUnit(windPct, 0, '%'));
+
+  setText('total-amps', fmtNum(r.total_current, 2));
   setText('total-watts', fmtUnit(r.total_power, 1, ' W'));
   setText('wh-today', fmtEnergy(e.today_wh));
   setText('wh-total', fmtEnergy(e.total_wh));
@@ -180,13 +211,13 @@ async function tick() {
   if (logs.data && logs.data.length) {
     tbody.innerHTML = logs.data.map(row => `<tr>
       <td>${fmtTime(row.timestamp)}</td>
-      <td class="num" style="color:#b45309;">${fmtNum(row.solar_current, 2)}</td>
-      <td class="num" style="color:#15803d;">${fmtNum(row.turbine_current, 2)}</td>
+      <td class="num" style="color:var(--amber-text);">${fmtNum(row.solar_current, 2)}</td>
+      <td class="num" style="color:var(--green-text);">${fmtNum(row.turbine_current, 2)}</td>
       <td class="num">${fmtNum(row.total_current, 2)}</td>
       <td class="num">${fmtUnit(row.battery_soc, 0, '%')}</td>
     </tr>`).join('');
   } else {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:2rem;color:#94a3b8;">No readings yet.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--faint);">No readings yet.</td></tr>';
   }
   scheduleNextTick();
 }
@@ -229,8 +260,8 @@ function hourHtml(h) {
 
 function dayHtml(d) {
   const sun = Math.min(100, d.sun_kwh / 7 * 100);  // 7 kWh/m2 is a very sunny day
-  return `<div class="day-row"><strong style="color:#0f172a;">${esc(d.label)}</strong><span>${d.icon}</span>
-    <span>${esc(d.text)}</span><span class="mono" style="color:#2563eb;">${Math.round(d.rain_chance || 0)}%</span>
+  return `<div class="day-row"><strong style="color:var(--text);">${esc(d.label)}</strong><span>${d.icon}</span>
+    <span>${esc(d.text)}</span><span class="mono" style="color:var(--blue);">${Math.round(d.rain_chance || 0)}%</span>
     <span class="mono">${Math.round(d.low)}-${Math.round(d.high)}°</span>
     <div class="sun-track" title="Sunlight ${d.sun_kwh.toFixed(1)} kWh per m²"><div class="sun-fill" style="width:${sun}%"></div></div></div>`;
 }
@@ -240,7 +271,7 @@ async function loadWeather() {
   let w;
   try { w = await fetch('/api/weather').then(r => r.json()); } catch (e) { return; }
   if (!w.configured) {
-    body.innerHTML = 'Set your location in <a href="/settings#location" style="color:#16a34a; font-weight:600;">Settings</a> to see the forecast, charging advice and weather alerts.';
+    body.innerHTML = 'Set your location in <a href="/settings#location" style="color:var(--green); font-weight:600;">Settings</a> to see the forecast, charging advice and weather alerts.';
     return;
   }
   const place = w.location.split(', ');
@@ -254,7 +285,7 @@ async function loadWeather() {
   const strip = document.querySelector('.hour-strip');
   const scrolled = strip ? strip.scrollLeft : 0;
   const c = w.current, a = w.advice;
-  const stale = w.age_s > 3 * 3600 ? `<p style="color:#b91c1c; margin:0 0 1rem;">This forecast is ${Math.round(w.age_s / 3600)} hours old because the weather service could not be reached.</p>` : '';
+  const stale = w.age_s > 3 * 3600 ? `<p style="color:var(--red-text); margin:0 0 1rem;">This forecast is ${Math.round(w.age_s / 3600)} hours old because the weather service could not be reached.</p>` : '';
   body.innerHTML = `${stale}${stormHtml(w.storms)}
     <div class="weather-top">
       <div>
@@ -271,7 +302,7 @@ async function loadWeather() {
           <p class="advice-text">${esc(a.text)}</p><p class="advice-text">${esc(a.tomorrow)}</p>
         </div>
         <div class="hour-strip">${w.hours.map(hourHtml).join('')}</div>
-        <p style="font-size:0.75rem; color:#64748b; margin:0.5rem 0 0;">Blue: chance of rain. Yellow bar: sunlight strength. Forecast by <a href="https://open-meteo.com/" style="text-decoration:underline;">Open-Meteo</a>, storms by <a href="https://www.gdacs.org/" style="text-decoration:underline;">GDACS</a>.</p>
+        <p style="font-size:0.75rem; color:var(--muted); margin:0.5rem 0 0;">Blue: chance of rain. Yellow bar: sunlight strength. Forecast by <a href="https://open-meteo.com/" style="text-decoration:underline;">Open-Meteo</a>, storms by <a href="https://www.gdacs.org/" style="text-decoration:underline;">GDACS</a>.</p>
       </div>
     </div>`;
   document.querySelector('.hour-strip').scrollLeft = scrolled;

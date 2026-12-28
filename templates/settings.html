@@ -3,32 +3,32 @@
 
 {% block head %}
 <style>
-  .section-title { font-size:1rem; font-weight:700; color:#0f172a; margin:0 0 1rem; }
-  .group-title { font-size:1.1rem; font-weight:700; color:#0f172a; margin:2rem 0 0.75rem; }
+  .section-title { font-size:1rem; font-weight:700; color:var(--text); margin:0 0 1rem; }
+  .group-title { font-size:1.1rem; font-weight:700; color:var(--text); margin:2rem 0 0.75rem; }
   .field { margin-bottom:1rem; }
-  .field-label { font-size:0.85rem; font-weight:500; color:#374151; margin-bottom:0.3rem; display:block; }
-  .field-hint { font-size:0.78rem; color:#64748b; margin:0.3rem 0 0; line-height:1.45; }
+  .field-label { font-size:0.85rem; font-weight:500; color:var(--text-2); margin-bottom:0.3rem; display:block; }
+  .field-hint { font-size:0.78rem; color:var(--muted); margin:0.3rem 0 0; line-height:1.45; }
   .field-pair { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1rem; }
-  .input { border:1px solid #cbd5e1; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; color:#0f172a; width:100%; min-width:0; background:white; }
-  .input:focus { outline:none; border-color:#16a34a; box-shadow:0 0 0 2px rgba(22,163,74,0.15); }
-  .btn { padding:0.55rem 1.1rem; border-radius:0.5rem; border:1px solid #cbd5e1; background:white; color:#334155; font-size:0.875rem; font-weight:600; cursor:pointer; white-space:nowrap; }
-  .btn:hover { background:#f8fafc; }
-  .btn-main { border-color:#16a34a; background:#15803d; color:white; }
+  .input { border:1px solid var(--line-strong); border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; color:var(--text); width:100%; min-width:0; background:var(--card); }
+  .input:focus { outline:none; border-color:var(--green); box-shadow:0 0 0 2px rgba(22,163,74,0.15); }
+  .btn { padding:0.55rem 1.1rem; border-radius:0.5rem; border:1px solid var(--line-strong); background:var(--card); color:var(--text-2); font-size:0.875rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .btn:hover { background:var(--subtle); }
+  .btn-main { border-color:var(--green); background:#15803d; color:white; }
   .btn-main:hover { background:#166534; }
   .btn:disabled { opacity:0.55; cursor:default; }
-  .place { display:block; width:100%; text-align:left; padding:0.55rem 0.75rem; border:none; border-bottom:1px solid #f1f5f9; background:none; font-size:0.85rem; color:#334155; cursor:pointer; }
-  .place:hover { background:#f0fdf4; }
-  .status-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.6rem 0; border-bottom:1px solid #f1f5f9; }
+  .place { display:block; width:100%; text-align:left; padding:0.55rem 0.75rem; border:none; border-bottom:1px solid var(--line-soft); background:none; font-size:0.85rem; color:var(--text-2); cursor:pointer; }
+  .place:hover { background:var(--green-soft); }
+  .status-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.6rem 0; border-bottom:1px solid var(--line-soft); }
   .status-row:last-child { border-bottom:none; padding-bottom:0; }
-  .status-name { font-size:0.85rem; font-weight:600; color:#334155; }
-  .status-sub { font-size:0.78rem; color:#64748b; margin-top:0.1rem; overflow-wrap:anywhere; }
+  .status-name { font-size:0.85rem; font-weight:600; color:var(--text-2); }
+  .status-sub { font-size:0.78rem; color:var(--muted); margin-top:0.1rem; overflow-wrap:anywhere; }
   .pill { white-space:nowrap; padding:0.2rem 0.6rem; border-radius:9999px; font-size:0.72rem; font-weight:700; }
-  .pill-ok { background:#dcfce7; color:#15803d; }
-  .pill-missing, .pill-error { background:#fee2e2; color:#b91c1c; }
-  .pill-warn { background:#fef3c7; color:#92400e; }
+  .pill-ok { background:var(--green-bg); color:var(--green-text); }
+  .pill-missing, .pill-error { background:var(--red-bg); color:var(--red-text); }
+  .pill-warn { background:var(--amber-bg); color:var(--amber-strong); }
   #toast { position:fixed; top:74px; right:1.5rem; z-index:100; padding:0.75rem 1.25rem; border-radius:0.625rem; background:#15803d; color:white; font-size:0.875rem; font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,0.12); opacity:0; transform:translateY(-8px); transition:opacity 0.25s, transform 0.25s; pointer-events:none; }
   #toast.show { opacity:1; transform:translateY(0); }
-  #password-dialog { border:none; border-radius:0.875rem; padding:1.5rem; width:min(26rem, calc(100vw - 2rem)); margin:auto; box-shadow:0 20px 50px rgba(15,23,42,0.25); }
+  #password-dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:0.875rem; padding:1.5rem; width:min(26rem, calc(100vw - 2rem)); margin:auto; box-shadow:0 20px 50px rgba(15,23,42,0.25); }
   #password-dialog::backdrop { background:rgba(15,23,42,0.45); }
 </style>
 {% endblock %}
@@ -48,14 +48,14 @@
 <div class="grid-2">
   <div class="card card-pad" id="location" style="scroll-margin-top:80px;">
     <h2 class="section-title">Weather location</h2>
-    <p style="font-size:0.875rem; color:#334155; margin:0 0 0.75rem;">Current: <strong id="location-now">Not set</strong></p>
+    <p style="font-size:0.875rem; color:var(--text-2); margin:0 0 0.75rem;">Current: <strong id="location-now">Not set</strong></p>
     <form onsubmit="searchPlaces(event)" style="display:flex; gap:0.5rem;">
       <input id="place-query" class="input" type="text" placeholder="City or town" aria-label="City or town">
       <button class="btn" type="submit">Search</button>
     </form>
     <div id="place-results" style="margin-top:0.5rem;"></div>
     <details style="margin-top:0.75rem;">
-      <summary style="font-size:0.82rem; color:#475569; cursor:pointer;">Enter coordinates instead</summary>
+      <summary style="font-size:0.82rem; color:var(--text-3); cursor:pointer;">Enter coordinates instead</summary>
       <form onsubmit="saveCoordinates(event)" style="display:grid; grid-template-columns:1fr 1fr auto; gap:0.5rem; margin-top:0.5rem;">
         <input id="lat" class="input" type="number" min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude" required>
         <input id="lon" class="input" type="number" min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude" required>
@@ -89,10 +89,10 @@
   <div class="card card-pad">
     <h2 class="section-title">Sampling and logging</h2>
     <div class="field">
-      <div style="display:flex; justify-content:space-between;"><label class="field-label" for="interval-input">Read the sensors every</label><span id="interval-disp" style="font-size:0.85rem; font-weight:600; color:#0f172a;">2 s</span></div>
+      <div style="display:flex; justify-content:space-between;"><label class="field-label" for="interval-input">Read the sensors every</label><span id="interval-disp" style="font-size:0.85rem; font-weight:600; color:var(--text);">2 s</span></div>
       <input form="settings-form" id="interval-input" type="range" min="1" max="60" step="1" oninput="showInterval()">
     </div>
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-top:1rem; border-top:1px solid #f1f5f9;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-top:1rem; border-top:1px solid var(--line-soft);">
       <div><div class="field-label" style="margin:0;">Data logging</div><p class="field-hint">Saves one averaged row per minute to Supabase, or keeps recent readings in memory if Supabase is not set up.</p></div>
       <label class="toggle" style="flex-shrink:0;"><input form="settings-form" type="checkbox" id="log-toggle" aria-label="Data logging"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
     </div>
@@ -100,7 +100,6 @@
 </div>
 
 <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
-  <button type="button" class="btn" onclick="loadSettings()">Undo changes</button>
   <button type="submit" form="settings-form" class="btn btn-main">Save settings</button>
 </div>
 
@@ -113,10 +112,10 @@
 <dialog id="password-dialog" aria-labelledby="dialog-title">
   <form onsubmit="submitPassword(event)">
     <h2 id="dialog-title" class="section-title" style="margin-bottom:0.4rem;"></h2>
-    <p id="dialog-text" style="font-size:0.875rem; color:#475569; margin:0 0 1rem; line-height:1.5;"></p>
+    <p id="dialog-text" style="font-size:0.875rem; color:var(--text-3); margin:0 0 1rem; line-height:1.5;"></p>
     <label class="field-label" for="dialog-password">Settings password</label>
     <input id="dialog-password" class="input" type="password" autocomplete="off" required>
-    <p id="dialog-error" role="alert" style="font-size:0.82rem; color:#b91c1c; margin:0.5rem 0 0; min-height:1.2rem;"></p>
+    <p id="dialog-error" role="alert" style="font-size:0.82rem; color:var(--red-text); margin:0.5rem 0 0; min-height:1.2rem;"></p>
     <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.75rem;">
       <button type="button" class="btn" onclick="dialog.close()">Cancel</button>
       <button id="dialog-submit" type="submit" class="btn btn-main"></button>
@@ -212,7 +211,7 @@ function measureZero() {
 
 function showLocationMessage(text, isError) {
   $('location-message').textContent = text;
-  $('location-message').style.color = isError ? '#b91c1c' : '#64748b';
+  $('location-message').style.color = isError ? 'var(--red-text)' : 'var(--muted)';
 }
 
 async function searchPlaces(event) {

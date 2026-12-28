@@ -1,7 +1,7 @@
 Flask>=3.0
 
 # Used when SUPABASE_URL and SUPABASE_KEY are set:
-supabase>=2.0
+supabase>=2.16
 
 # Install these on the Pi:
 adafruit-circuitpython-ads1x15

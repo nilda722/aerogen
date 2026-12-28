@@ -3,11 +3,6 @@
 
 {% block head %}
 <style>
-  .data-table { width:100%; border-collapse:collapse; font-size:0.85rem; }
-  .data-table th { padding:0.6rem 1rem; text-align:left; font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#64748b; border-bottom:2px solid #f1f5f9; background:#f8fafc; }
-  .data-table td { padding:0.7rem 1rem; border-bottom:1px solid #f8fafc; color:#334155; }
-  .data-table tr:last-child td { border-bottom:none; }
-  .data-table tr:hover td { background:#f8fff8; }
   .page-btn { padding:0.35rem 0.75rem; border-radius:0.5rem; font-size:0.8rem; border:1px solid #e2e8f0; background:white; color:#64748b; cursor:pointer; transition:all 0.15s; }
   .page-btn:hover:not(:disabled) { border-color:#86efac; color:#16a34a; }
   .page-btn:disabled { opacity:0.4; cursor:not-allowed; }
@@ -16,10 +11,10 @@
 {% endblock %}
 
 {% block content %}
-<div style="display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.5rem;">
+<div class="page-head">
   <div>
-    <h1 style="font-size:1.5rem; font-weight:700; color:#0f172a; margin:0 0 0.25rem;">Sensor Logs</h1>
-    <p style="font-size:0.875rem; color:#64748b; margin:0;">Full history of turbine, solar, and battery readings</p>
+    <h1 class="page-title">Sensor Logs</h1>
+    <p class="page-sub">Saved solar, wind and battery readings</p>
   </div>
   <button onclick="exportCSV()" style="display:flex; align-items:center; gap:0.5rem; padding:0.5rem 1rem; border-radius:0.5rem; background:#16a34a; color:white; font-size:0.875rem; font-weight:600; border:none; cursor:pointer; transition:background 0.15s;" onmouseover="this.style.background='#15803d'" onmouseout="this.style.background='#16a34a'">
     <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 4v11"/></svg>
@@ -27,28 +22,25 @@
   </button>
 </div>
 
-<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:0.75rem; margin-bottom:1rem;">
-  <div class="stat-card"><div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#94a3b8; margin-bottom:0.25rem;">Today</div><div id="stat-total" style="font-size:1.5rem; font-weight:700; font-family:'JetBrains Mono',monospace; color:#0f172a;">-</div></div>
-  <div class="stat-card"><div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#15803d; margin-bottom:0.25rem;">Avg Turbine Today</div><div id="stat-turbine" style="font-size:1.5rem; font-weight:700; font-family:'JetBrains Mono',monospace; color:#15803d;">-</div></div>
-  <div class="stat-card"><div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#d97706; margin-bottom:0.25rem;">Avg Solar Today</div><div id="stat-solar" style="font-size:1.5rem; font-weight:700; font-family:'JetBrains Mono',monospace; color:#92400e;">-</div></div>
-  <div class="stat-card"><div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#2563eb; margin-bottom:0.25rem;">Avg SOC Today</div><div id="stat-soc" style="font-size:1.5rem; font-weight:700; font-family:'JetBrains Mono',monospace; color:#1d4ed8;">-</div></div>
-</div>
-
-<div class="card" style="padding:0.875rem 1.25rem; margin-bottom:1rem; display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem;">
-  <span class="section-label" style="margin-right:0.25rem;">Per page:</span>
-  <select id="per-page-sel" onchange="reloadLogs()" style="border:1px solid #e2e8f0; border-radius:0.375rem; padding:0.3rem 0.5rem; font-size:0.8rem; color:#374151; background:white; cursor:pointer;"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select>
+<div class="grid-4">
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Readings today</div><div id="stat-total" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#0f172a;">-</div></div>
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average solar</div><div id="stat-solar" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#b45309;">-</div></div>
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average wind</div><div id="stat-turbine" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#15803d;">-</div></div>
+  <div class="card" style="padding:1rem 1.25rem;"><div class="section-label">Average battery</div><div id="stat-soc" class="mono" style="font-size:1.4rem; font-weight:700; margin-top:0.3rem; color:#1d4ed8;">-</div></div>
 </div>
 
 <div class="card" style="overflow:hidden;">
   <div style="overflow-x:auto;">
     <table class="data-table">
-      <thead><tr><th>#</th><th>Timestamp</th><th style="text-align:right;">Turbine (A)</th><th style="text-align:right;">Solar (A)</th><th style="text-align:right;">Total (A)</th><th style="text-align:right;">Batt V</th><th style="text-align:right;">SOC %</th></tr></thead>
-      <tbody id="log-tbody"><tr><td colspan="7" style="text-align:center;padding:3rem;color:#94a3b8;">Loading...</td></tr></tbody>
+      <thead><tr><th>Time</th><th class="num">Solar (A)</th><th class="num">Wind (A)</th><th class="num">Total (A)</th><th class="num">Battery (V)</th><th class="num">Battery (%)</th></tr></thead>
+      <tbody id="log-tbody"><tr><td colspan="6" style="text-align:center;padding:3rem;color:#94a3b8;">Loading...</td></tr></tbody>
     </table>
   </div>
-  <div style="padding:0.875rem 1.25rem; border-top:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;">
+  <div style="padding:0.875rem 1.25rem; border-top:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
     <span id="page-info" style="font-size:0.72rem; color:#94a3b8; font-family:'JetBrains Mono',monospace;">-</span>
-    <div style="display:flex; gap:0.5rem;"><button id="btn-prev" class="page-btn" onclick="changePage(-1)">Prev</button><button id="btn-next" class="page-btn" onclick="changePage(1)">Next</button></div>
+    <div style="display:flex; align-items:center; gap:0.5rem;">
+      <label style="font-size:0.8rem; color:#64748b;">Rows <select id="per-page-sel" onchange="reloadLogs()" style="border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.35rem 0.5rem; background:white; color:#374151;"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select></label>
+      <button id="btn-prev" class="page-btn" onclick="changePage(-1)">Prev</button><button id="btn-next" class="page-btn" onclick="changePage(1)">Next</button></div>
   </div>
 </div>
 {% endblock %}
@@ -86,21 +78,16 @@ async function loadLogs() {
 function renderTable(rows, pp) {
   const tbody = document.getElementById('log-tbody');
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:3rem;color:#94a3b8;">No records found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:3rem;color:#94a3b8;">No records found.</td></tr>';
   } else {
-    tbody.innerHTML = rows.map((row, i) => {
-      const num = (currentPage - 1) * pp + i + 1;
-      const sc = hasValue(row.battery_soc) ? soc_color(row.battery_soc) : '#94a3b8';
-      return `<tr>
-        <td style="color:#94a3b8; font-family:'JetBrains Mono',monospace; font-size:0.72rem;">${num}</td>
-        <td style="font-family:'JetBrains Mono',monospace; font-size:0.78rem; color:#64748b;">${fmtTime(row.timestamp)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#15803d;">${fmtNum(row.turbine_current, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#d97706;">${fmtNum(row.solar_current, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:#0f172a;">${fmtNum(row.total_current, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace; color:#64748b;">${fmtNum(row.battery_voltage, 3)}</td>
-        <td style="text-align:right; font-family:'JetBrains Mono',monospace; font-weight:700; color:${sc};">${fmtUnit(row.battery_soc, 1, '%')}</td>
-      </tr>`;
-    }).join('');
+    tbody.innerHTML = rows.map(row => `<tr>
+      <td>${fmtTime(row.timestamp)}</td>
+      <td class="num" style="color:#b45309;">${fmtNum(row.solar_current, 2)}</td>
+      <td class="num" style="color:#15803d;">${fmtNum(row.turbine_current, 2)}</td>
+      <td class="num">${fmtNum(row.total_current, 2)}</td>
+      <td class="num">${fmtNum(row.battery_voltage, 2)}</td>
+      <td class="num">${fmtUnit(row.battery_soc, 0, '%')}</td>
+    </tr>`).join('');
   }
   const max = Math.ceil(totalCount / pp) || 1;
   document.getElementById('page-info').textContent = `Page ${currentPage} of ${max} - ${totalCount.toLocaleString()} total`;

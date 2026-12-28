@@ -3,248 +3,222 @@
 
 {% block head %}
 <style>
-  #settings-grid :disabled { opacity:0.55; cursor:not-allowed; }
-  .section-title { font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.09em; color:#64748b; margin-bottom:1.25rem; padding-bottom:0.75rem; border-bottom:1px solid #f1f5f9; }
-  .field-label { font-size:0.875rem; font-weight:500; color:#374151; margin-bottom:0.25rem; display:block; }
-  .field-hint { font-size:0.75rem; color:#94a3b8; margin-top:0.25rem; }
-  .save-btn { width:100%; padding:0.75rem; border-radius:0.625rem; background:#16a34a; color:white; font-size:0.875rem; font-weight:700; border:none; cursor:pointer; transition:background 0.15s; }
-  .save-btn:hover { background:#15803d; }
-  #toast { position:fixed; top:74px; right:1.5rem; z-index:100; padding:0.75rem 1.25rem; border-radius:0.625rem; background:#16a34a; color:white; font-size:0.875rem; font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,0.12); opacity:0; transform:translateY(-8px); transition:opacity 0.25s, transform 0.25s; pointer-events:none; }
-  #toast.show { opacity:1; transform:translateY(0); }
-  .status-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.8rem 0; border-bottom:1px solid #f8fafc; }
+  .section-title { font-size:1rem; font-weight:700; color:#0f172a; margin:0 0 1rem; }
+  .group-title { font-size:1.1rem; font-weight:700; color:#0f172a; margin:2rem 0 0.75rem; }
+  .field { margin-bottom:1rem; }
+  .field-label { font-size:0.85rem; font-weight:500; color:#374151; margin-bottom:0.3rem; display:block; }
+  .field-hint { font-size:0.78rem; color:#64748b; margin:0.3rem 0 0; line-height:1.45; }
+  .field-pair { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1rem; }
+  .input { border:1px solid #cbd5e1; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; color:#0f172a; width:100%; min-width:0; background:white; }
+  .input:focus { outline:none; border-color:#16a34a; box-shadow:0 0 0 2px rgba(22,163,74,0.15); }
+  .btn { padding:0.55rem 1.1rem; border-radius:0.5rem; border:1px solid #cbd5e1; background:white; color:#334155; font-size:0.875rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .btn:hover { background:#f8fafc; }
+  .btn-main { border-color:#16a34a; background:#15803d; color:white; }
+  .btn-main:hover { background:#166534; }
+  .btn:disabled { opacity:0.55; cursor:default; }
+  .place { display:block; width:100%; text-align:left; padding:0.55rem 0.75rem; border:none; border-bottom:1px solid #f1f5f9; background:none; font-size:0.85rem; color:#334155; cursor:pointer; }
+  .place:hover { background:#f0fdf4; }
+  .status-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:0.6rem 0; border-bottom:1px solid #f1f5f9; }
   .status-row:last-child { border-bottom:none; padding-bottom:0; }
-  .status-name { font-size:0.875rem; font-weight:600; color:#334155; }
-  .status-sub { font-size:0.72rem; color:#94a3b8; margin-top:0.15rem; font-family:'JetBrains Mono',monospace; overflow-wrap:anywhere; }
-  .pill { display:inline-flex; align-items:center; white-space:nowrap; padding:0.25rem 0.625rem; border-radius:9999px; font-size:0.72rem; font-weight:700; letter-spacing:0.02em; }
+  .status-name { font-size:0.85rem; font-weight:600; color:#334155; }
+  .status-sub { font-size:0.78rem; color:#64748b; margin-top:0.1rem; overflow-wrap:anywhere; }
+  .pill { white-space:nowrap; padding:0.2rem 0.6rem; border-radius:9999px; font-size:0.72rem; font-weight:700; }
   .pill-ok { background:#dcfce7; color:#15803d; }
   .pill-missing, .pill-error { background:#fee2e2; color:#b91c1c; }
   .pill-warn { background:#fef3c7; color:#92400e; }
-  .toggle { position:relative; display:inline-flex; align-items:center; cursor:pointer; }
-  .toggle input { opacity:0; width:0; height:0; }
-  .toggle-track { width:42px; height:24px; background:#cbd5e1; border-radius:9999px; transition:background 0.2s; position:relative; }
-  .toggle input:checked + .toggle-track { background:#16a34a; }
-  .toggle-thumb { position:absolute; top:3px; left:3px; width:18px; height:18px; background:white; border-radius:50%; box-shadow:0 1px 3px rgba(0,0,0,0.2); transition:transform 0.2s; pointer-events:none; }
-  .toggle input:checked + .toggle-track + .toggle-thumb { transform:translateX(18px); }
-  input[type=number] { border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; color:#374151; font-family:'JetBrains Mono',monospace; width:100%; outline:none; transition:border 0.15s; }
-  input[type=number]:focus { border-color:#16a34a; box-shadow:0 0 0 2px rgba(22,163,74,0.15); }
-  .text-input { border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; color:#374151; width:100%; min-width:0; outline:none; }
-  .text-input:focus { border-color:#16a34a; box-shadow:0 0 0 2px rgba(22,163,74,0.15); }
-  .outline-btn { padding:0.5rem 0.9rem; border-radius:0.5rem; border:1px solid #16a34a; background:white; color:#15803d; font-size:0.85rem; font-weight:700; cursor:pointer; }
-  .place { display:block; width:100%; text-align:left; padding:0.55rem 0.75rem; border:none; border-bottom:1px solid #f1f5f9; background:none; font-size:0.85rem; color:#334155; cursor:pointer; }
-  .place:hover { background:#f0fdf4; }
-  input[type=range]::-webkit-slider-thumb { background:#16a34a; box-shadow:0 0 0 1px #16a34a; }
+  #toast { position:fixed; top:74px; right:1.5rem; z-index:100; padding:0.75rem 1.25rem; border-radius:0.625rem; background:#15803d; color:white; font-size:0.875rem; font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,0.12); opacity:0; transform:translateY(-8px); transition:opacity 0.25s, transform 0.25s; pointer-events:none; }
+  #toast.show { opacity:1; transform:translateY(0); }
+  #password-dialog { border:none; border-radius:0.875rem; padding:1.5rem; width:min(26rem, calc(100vw - 2rem)); margin:auto; box-shadow:0 20px 50px rgba(15,23,42,0.25); }
+  #password-dialog::backdrop { background:rgba(15,23,42,0.45); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div id="toast">Settings saved</div>
+<div id="toast" role="status">Saved</div>
 
-<div style="margin-bottom:1.5rem;">
-  <h1 style="font-size:1.5rem; font-weight:700; color:#0f172a; margin:0 0 0.25rem;">Settings</h1>
-  <p id="mode-summary" style="font-size:0.875rem; color:#64748b; margin:0;">Checking AeroGen runtime...</p>
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Settings</h1>
+    <p class="page-sub">Anyone can view this page. Every change asks for the settings password.</p>
+  </div>
 </div>
 
-<div class="card" id="lock-card" style="padding:1rem 1.5rem; margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
-  <div>
-    <div id="lock-title" style="font-size:0.9rem; font-weight:700; color:#0f172a;">Checking...</div>
-    <div id="lock-text" style="font-size:0.8rem; color:#64748b; margin-top:0.15rem;"></div>
+<form id="settings-form" onsubmit="saveSettings(event)"></form>
+
+<div class="grid-2">
+  <div class="card card-pad" id="location" style="scroll-margin-top:80px;">
+    <h2 class="section-title">Weather location</h2>
+    <p style="font-size:0.875rem; color:#334155; margin:0 0 0.75rem;">Current: <strong id="location-now">Not set</strong></p>
+    <form onsubmit="searchPlaces(event)" style="display:flex; gap:0.5rem;">
+      <input id="place-query" class="input" type="text" placeholder="City or town" aria-label="City or town">
+      <button class="btn" type="submit">Search</button>
+    </form>
+    <div id="place-results" style="margin-top:0.5rem;"></div>
+    <details style="margin-top:0.75rem;">
+      <summary style="font-size:0.82rem; color:#475569; cursor:pointer;">Enter coordinates instead</summary>
+      <form onsubmit="saveCoordinates(event)" style="display:grid; grid-template-columns:1fr 1fr auto; gap:0.5rem; margin-top:0.5rem;">
+        <input id="lat" class="input" type="number" min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude" required>
+        <input id="lon" class="input" type="number" min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude" required>
+        <button class="btn" type="submit">Use</button>
+      </form>
+    </details>
+    <p id="location-message" class="field-hint" style="margin-top:0.75rem;">Picking a place saves it on its own. Only the approximate location (about 1 km) is sent to Open-Meteo.</p>
   </div>
-  <form id="unlock-form" onsubmit="unlock(event)" hidden>
-    <div style="display:flex; gap:0.5rem;">
-      <input id="unlock-password" class="text-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Settings password" required>
-      <button class="outline-btn" type="submit">Unlock</button>
+
+  <div class="card card-pad">
+    <h2 class="section-title">Battery</h2>
+    <div class="field-pair">
+      <div class="field"><label class="field-label" for="batt-cap">Capacity (Ah)</label><input form="settings-form" id="batt-cap" class="input" type="number" min="1" max="1000" step="any" required></div>
+      <div class="field"><label class="field-label" for="battery-ratio">Voltage divider ratio</label><input form="settings-form" id="battery-ratio" class="input" type="number" min="1" max="100" step="any" required></div>
+    </div>
+    <p class="field-hint" style="margin-top:0;">Battery volts = ADS #1 A2 reading x ratio. If the dashboard and your tester disagree, adjust the ratio.</p>
+    <p class="field-hint">The battery percentage uses the average voltage of the last 5 minutes: 14.60 V or more is 100%, 12.84 V is 60%, 12.55 V is 20%, and 10.00 V or less is 0%.</p>
+  </div>
+
+  <div class="card card-pad">
+    <h2 class="section-title">Current sensors</h2>
+    <div class="field"><label class="field-label" for="acs-sens">ACS712 sensitivity (mV/A)</label><input form="settings-form" id="acs-sens" class="input" type="number" min="10" max="200" step="any" required><p class="field-hint">Shared by both sensors. The 30 A version is usually 66.</p></div>
+    <div class="field-pair">
+      <div class="field"><label class="field-label" for="solar-zero">Solar zero (V)</label><input form="settings-form" id="solar-zero" class="input" type="number" min="0.1" max="5" step="any" required></div>
+      <div class="field"><label class="field-label" for="turbine-zero">Turbine zero (V)</label><input form="settings-form" id="turbine-zero" class="input" type="number" min="0.1" max="5" step="any" required></div>
+    </div>
+    <button type="button" class="btn" onclick="measureZero()">Measure zero now</button>
+    <p id="zero-result" class="field-hint">Zero is each sensor's output with no current flowing. Stop the turbine and cover the panel before measuring.</p>
+  </div>
+
+  <div class="card card-pad">
+    <h2 class="section-title">Sampling and logging</h2>
+    <div class="field">
+      <div style="display:flex; justify-content:space-between;"><label class="field-label" for="interval-input">Read the sensors every</label><span id="interval-disp" style="font-size:0.85rem; font-weight:600; color:#0f172a;">2 s</span></div>
+      <input form="settings-form" id="interval-input" type="range" min="1" max="60" step="1" oninput="showInterval()">
+    </div>
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; padding-top:1rem; border-top:1px solid #f1f5f9;">
+      <div><div class="field-label" style="margin:0;">Data logging</div><p class="field-hint">Saves one averaged row per minute to Supabase, or keeps recent readings in memory if Supabase is not set up.</p></div>
+      <label class="toggle" style="flex-shrink:0;"><input form="settings-form" type="checkbox" id="log-toggle" aria-label="Data logging"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+    </div>
+  </div>
+</div>
+
+<div style="display:flex; justify-content:flex-end; gap:0.5rem;">
+  <button type="button" class="btn" onclick="loadSettings()">Undo changes</button>
+  <button type="submit" form="settings-form" class="btn btn-main">Save settings</button>
+</div>
+
+<h2 class="group-title">System status</h2>
+<div class="grid-2">
+  <div class="card card-pad"><h3 class="section-title" style="margin-bottom:0.4rem;">Sensors</h3><div id="sensor-status"><p class="field-hint">Checking...</p></div></div>
+  <div class="card card-pad"><h3 class="section-title" style="margin-bottom:0.4rem;">Raspberry Pi</h3><div id="runtime-status"><p class="field-hint">Checking...</p></div></div>
+</div>
+
+<dialog id="password-dialog" aria-labelledby="dialog-title">
+  <form onsubmit="submitPassword(event)">
+    <h2 id="dialog-title" class="section-title" style="margin-bottom:0.4rem;"></h2>
+    <p id="dialog-text" style="font-size:0.875rem; color:#475569; margin:0 0 1rem; line-height:1.5;"></p>
+    <label class="field-label" for="dialog-password">Settings password</label>
+    <input id="dialog-password" class="input" type="password" autocomplete="off" required>
+    <p id="dialog-error" role="alert" style="font-size:0.82rem; color:#b91c1c; margin:0.5rem 0 0; min-height:1.2rem;"></p>
+    <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.75rem;">
+      <button type="button" class="btn" onclick="dialog.close()">Cancel</button>
+      <button id="dialog-submit" type="submit" class="btn btn-main"></button>
     </div>
   </form>
-  <button id="lock-btn" class="outline-btn" type="button" onclick="lockNow()" hidden>Lock</button>
-</div>
-
-<div id="settings-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:start;">
-  <div style="display:flex; flex-direction:column; gap:1rem;">
-    <div class="card" style="padding:1.5rem;">
-      <div class="section-title">Sensor Status</div>
-      <div id="sensor-status"><div class="status-row"><div><div class="status-name">Loading sensors</div><div class="status-sub">Reading /api/status</div></div><span class="pill pill-warn">Checking</span></div></div>
-      <p class="field-hint" style="margin-top:0.75rem;">Missing Raspberry Pi hardware, I2C, ADC, or sensor connections appear here.</p>
-    </div>
-
-    <div class="card" style="padding:1.5rem;">
-      <div class="section-title">Battery Parameters</div>
-      <div><label class="field-label">Capacity (Ah)</label><input id="batt-cap" type="number" min="1" max="1000" step="1"></div>
-      <p class="field-hint">SOC uses the average battery voltage of the last 5 minutes and the battery voltage table: 14.60V+ = 100%, 12.84V = 60%, 12.55V = 20%, 10.00V or lower = 0%.</p>
-    </div>
-  </div>
-
-  <div style="display:flex; flex-direction:column; gap:1rem;">
-    <div class="card" id="location" style="padding:1.5rem; scroll-margin-top:80px;">
-      <div class="section-title">Weather Location</div>
-      <p style="font-size:0.875rem; color:#334155; margin:0 0 1rem;">Current: <strong id="location-now">Not set</strong></p>
-      <form onsubmit="searchPlaces(event)" style="display:flex; gap:0.5rem;">
-        <input id="place-query" class="text-input" type="text" placeholder="City or town" aria-label="City or town">
-        <button class="outline-btn" type="submit">Search</button>
-      </form>
-      <div id="place-results" style="margin-top:0.5rem;"></div>
-      <details style="margin-top:0.75rem;">
-        <summary style="font-size:0.8rem; color:#64748b; cursor:pointer;">Enter coordinates instead</summary>
-        <form onsubmit="saveCoordinates(event)" style="display:grid; grid-template-columns:1fr 1fr auto; gap:0.5rem; margin-top:0.5rem;">
-          <input id="lat" type="number" min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude" required>
-          <input id="lon" type="number" min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude" required>
-          <button class="outline-btn" type="submit">Use</button>
-        </form>
-      </details>
-      <p id="location-message" class="field-hint">Used for the forecast, charging advice and typhoon alerts. Saved as soon as you pick a place. The approximate location (about 1 km) is sent to Open-Meteo.</p>
-    </div>
-
-    <div class="card" style="padding:1.5rem;"><div class="section-title">Runtime Status</div><div id="runtime-status"></div></div>
-
-    <div class="card" style="padding:1.5rem;">
-      <div class="section-title">Current Sensors (Solar + Wind)</div>
-      <div style="margin-bottom:1rem;"><label class="field-label">ACS712 Sensitivity (mV/A)</label><input id="acs-sens" type="number" min="10" max="200" step="1"><p class="field-hint">Shared by both sensors. 30A ACS712 is usually 66 mV/A.</p></div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
-        <div><label class="field-label">Solar zero (V)</label><input id="solar-zero" type="number" min="0" max="5" step="0.001"><p class="field-hint">ADS #1 A0 output at 0 A.</p></div>
-        <div><label class="field-label">Turbine zero (V)</label><input id="turbine-zero" type="number" min="0" max="5" step="0.001"><p class="field-hint">ADS #2 A1 output at 0 A.</p></div>
-      </div>
-      <div style="margin-top:1rem; padding-top:0.875rem; border-top:1px solid #f8fafc;">
-        <button id="zero-btn" type="button" onclick="measureZero()" style="width:100%; padding:0.6rem; border-radius:0.5rem; border:1px solid #16a34a; background:white; color:#15803d; font-size:0.85rem; font-weight:700; cursor:pointer;">Measure zero now</button>
-        <p class="field-hint">Disconnect or stop the turbine and cover the solar panel first, so no current flows. Reads both sensors for about a second and saves their zero.</p>
-        <p id="zero-result" class="field-hint" style="font-family:'JetBrains Mono',monospace;"></p>
-      </div>
-    </div>
-
-    <div class="card" style="padding:1.5rem;">
-      <div class="section-title">Battery Voltage Divider</div>
-      <div><label class="field-label">Divider Ratio</label><input id="battery-ratio" type="number" min="1" max="100" step="0.1"><p class="field-hint">Battery volts = ADS #1 A2 reading x ratio.</p></div>
-    </div>
-
-    <div class="card" style="padding:1.5rem;">
-      <div class="section-title">Sampling And Logging</div>
-      <div style="margin-bottom:1rem;">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.5rem;"><label class="field-label">Sampling Interval</label><span id="interval-disp" class="mono" style="font-size:0.875rem; font-weight:700; color:#2563eb;">2 s</span></div>
-        <input id="interval-input" type="range" min="1" max="60" step="1" oninput="intervalDisp.textContent=this.value+' s'">
-      </div>
-      <div style="display:flex; align-items:center; justify-content:space-between; padding-top:0.875rem; border-top:1px solid #f8fafc;">
-        <div><div style="font-size:0.875rem; font-weight:600; color:#374151;">Data Logging</div><div style="font-size:0.75rem; color:#94a3b8; margin-top:0.125rem;">Save one averaged row per minute to Supabase when configured, otherwise keep recent readings in memory</div></div>
-        <label class="toggle"><input type="checkbox" id="log-toggle"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
-      </div>
-    </div>
-
-    <button class="save-btn" onclick="saveSettings()">Save Settings</button>
-  </div>
-</div>
+</dialog>
 {% endblock %}
 
 {% block scripts %}
 <script>
-const intervalDisp = document.getElementById('interval-disp');
+const $ = id => document.getElementById(id);
+const dialog = $('password-dialog');
+let pending = null;
 
-function pill(status) {
-  const labels = { ok:'OK', missing:'Missing', error:'Error', warn:'Check' };
-  const cls = ['ok', 'missing', 'error'].includes(status) ? status : 'warn';
-  return `<span class="pill pill-${cls}">${labels[status] || status || 'Unknown'}</span>`;
+// Every change goes through here: ask for the password, send it with the change, and never keep it.
+function askPassword({ title, text, button, url, body, done }) {
+  pending = { url, body, done };
+  $('dialog-title').textContent = title;
+  $('dialog-text').textContent = text;
+  $('dialog-submit').textContent = button;
+  $('dialog-error').textContent = '';
+  dialog.showModal();
+  $('dialog-password').focus();
 }
-function statusRow(name, detail, status) {
-  return `<div class="status-row"><div><div class="status-name">${name}</div><div class="status-sub">${detail || ''}</div></div>${pill(status)}</div>`;
-}
+dialog.addEventListener('close', () => { $('dialog-password').value = ''; });
 
-async function loadSettings() {
-  const s = await fetch('/api/settings').then(r => r.json());
-  document.getElementById('interval-input').value = s.sampling_interval;
-  intervalDisp.textContent = s.sampling_interval + ' s';
-  document.getElementById('batt-cap').value = s.battery_capacity_ah;
-  document.getElementById('log-toggle').checked = s.logging_enabled !== false;
-  document.getElementById('acs-sens').value = s.acs_sensitivity_mv;
-  document.getElementById('solar-zero').value = s.solar_zero_v;
-  document.getElementById('turbine-zero').value = s.turbine_zero_v;
-  document.getElementById('battery-ratio').value = s.battery_voltage_ratio;
-  document.getElementById('location-now').textContent = s.location_name || 'Not set';
-}
-
-function showLock(state, error) {
-  const open = state.unlocked;
-  document.getElementById('lock-title').textContent = open ? 'Settings unlocked' : 'Settings are locked';
-  const text = document.getElementById('lock-text');
-  text.style.color = error ? '#b91c1c' : '#64748b';
-  text.textContent = error || (open ? 'Locks again 15 minutes after your last change.'
-    : state.password_set ? 'Enter the password to change anything on this page.'
-    : 'No password is set yet. On the Pi, run: cd ~/aerogen && venv/bin/python auth.py');
-  document.getElementById('unlock-form').hidden = open || !state.password_set;
-  document.getElementById('lock-btn').hidden = !open;
-  document.querySelectorAll('#settings-grid input, #settings-grid button').forEach(el => { el.disabled = !open; });
-}
-
-async function loadLock(error) {
-  showLock(await fetch('/api/lock').then(r => r.json()), error);
-}
-
-async function unlock(event) {
+async function submitPassword(event) {
   event.preventDefault();
-  const field = document.getElementById('unlock-password');
-  let error = '';
+  const { url, body, done } = pending;
+  const button = $('dialog-submit');
+  button.disabled = true;
+  $('dialog-error').textContent = '';
   try {
-    const r = await postJson('/api/unlock', { password: field.value });
-    if (!r.ok) error = r.error;
-  } catch (e) { error = 'Could not reach the Pi. Try again.'; }
-  field.value = '';
-  await loadLock(error);
-}
-
-async function lockNow() {
-  await postJson('/api/lock', {});
-  await loadSettings();  // drop edits that were not saved
-  loadLock();
-}
-
-// Shows the lock again if it expired while the page was open.
-async function postJson(url, body) {
-  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }).then(r => r.json());
-  if (r.locked) loadLock('Settings locked again. Enter the password, then repeat your change.');
-  return r;
-}
-
-async function saveSettings() {
-  const payload = {
-    sampling_interval: parseInt(document.getElementById('interval-input').value),
-    battery_capacity_ah: parseInt(document.getElementById('batt-cap').value),
-    logging_enabled: document.getElementById('log-toggle').checked,
-    acs_sensitivity_mv: parseFloat(document.getElementById('acs-sens').value),
-    solar_zero_v: parseFloat(document.getElementById('solar-zero').value),
-    turbine_zero_v: parseFloat(document.getElementById('turbine-zero').value),
-    battery_voltage_ratio: parseFloat(document.getElementById('battery-ratio').value),
-  };
-  const r = await postJson('/api/settings', payload);
-  if (!r.ok) return;
-  showToast();
-  loadStatus(true);
-}
-
-async function measureZero() {
-  if (!confirm('Measure zero now? No current should be flowing: turbine stopped or disconnected, solar panel covered.')) return;
-  const btn = document.getElementById('zero-btn');
-  const out = document.getElementById('zero-result');
-  btn.disabled = true; btn.textContent = 'Measuring...'; out.style.color = '#94a3b8'; out.textContent = '';
-  try {
-    const r = await postJson('/api/calibrate-zero', {});
-    if (!r.ok) throw new Error(r.error || 'Measurement failed');
-    document.getElementById('solar-zero').value = r.solar_zero_v;
-    document.getElementById('turbine-zero').value = r.turbine_zero_v;
-    out.style.color = '#15803d';
-    out.textContent = `Saved. Solar zero ${r.solar_zero_v.toFixed(4)} V, turbine zero ${r.turbine_zero_v.toFixed(4)} V`;
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ ...body, password: $('dialog-password').value }) }).then(r => r.json());
+    if (!r.ok) {
+      $('dialog-error').textContent = r.error;
+      $('dialog-password').select();
+      return;
+    }
+    dialog.close();
+    done(r);
+    showToast();
   } catch (e) {
-    out.style.color = '#b91c1c';
-    out.textContent = e.message;
+    $('dialog-error').textContent = 'Could not reach the Pi. Try again.';
   } finally {
-    btn.disabled = false; btn.textContent = 'Measure zero now';
+    button.disabled = false;
   }
 }
 
+function showInterval() { $('interval-disp').textContent = $('interval-input').value + ' s'; }
+
+async function loadSettings() {
+  const s = await fetch('/api/settings').then(r => r.json());
+  $('interval-input').value = s.sampling_interval;
+  showInterval();
+  $('batt-cap').value = s.battery_capacity_ah;
+  $('log-toggle').checked = s.logging_enabled !== false;
+  $('acs-sens').value = s.acs_sensitivity_mv;
+  $('solar-zero').value = s.solar_zero_v;
+  $('turbine-zero').value = s.turbine_zero_v;
+  $('battery-ratio').value = s.battery_voltage_ratio;
+  $('location-now').textContent = s.location_name || 'Not set';
+}
+
+function saveSettings(event) {
+  event.preventDefault();
+  askPassword({
+    title: 'Save settings', text: 'Enter the password to save your changes.', button: 'Save', url: '/api/settings',
+    body: {
+      sampling_interval: parseInt($('interval-input').value),
+      battery_capacity_ah: parseFloat($('batt-cap').value),
+      logging_enabled: $('log-toggle').checked,
+      acs_sensitivity_mv: parseFloat($('acs-sens').value),
+      solar_zero_v: parseFloat($('solar-zero').value),
+      turbine_zero_v: parseFloat($('turbine-zero').value),
+      battery_voltage_ratio: parseFloat($('battery-ratio').value),
+    },
+    done: () => loadStatus(true),
+  });
+}
+
+function measureZero() {
+  askPassword({
+    title: 'Measure zero now', button: 'Measure and save', url: '/api/calibrate-zero', body: {},
+    text: 'No current should be flowing: turbine stopped or disconnected, and solar panel covered. This replaces both saved zeros.',
+    done: r => {
+      $('solar-zero').value = r.solar_zero_v;
+      $('turbine-zero').value = r.turbine_zero_v;
+      $('zero-result').textContent = `Saved. Solar zero ${r.solar_zero_v.toFixed(4)} V, turbine zero ${r.turbine_zero_v.toFixed(4)} V.`;
+    },
+  });
+}
+
 function showLocationMessage(text, isError) {
-  const el = document.getElementById('location-message');
-  el.textContent = text;
-  el.style.color = isError ? '#b91c1c' : '#94a3b8';
+  $('location-message').textContent = text;
+  $('location-message').style.color = isError ? '#b91c1c' : '#64748b';
 }
 
 async function searchPlaces(event) {
   event.preventDefault();
-  const list = document.getElementById('place-results');
-  const query = document.getElementById('place-query').value.trim();
+  const list = $('place-results');
+  const query = $('place-query').value.trim();
   if (query.length < 2) return showLocationMessage('Type at least two letters.', true);
   list.textContent = 'Searching...';
   try {
@@ -252,7 +226,7 @@ async function searchPlaces(event) {
     list.replaceChildren(...r.places.map(p => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'place'; b.textContent = p.name;
-      b.onclick = () => saveLocation(p);
+      b.onclick = () => saveLocation(p, p.name);
       return b;
     }));
     if (r.error) showLocationMessage(r.error, true);
@@ -266,49 +240,49 @@ async function searchPlaces(event) {
 
 function saveCoordinates(event) {
   event.preventDefault();
-  saveLocation({ latitude: document.getElementById('lat').value, longitude: document.getElementById('lon').value });
+  const place = { latitude: $('lat').value, longitude: $('lon').value };
+  saveLocation(place, `${place.latitude}, ${place.longitude}`);
 }
 
-async function saveLocation(place) {
-  try {
-    const r = await postJson('/api/location', place);
-    if (!r.ok) throw new Error(r.error);
-    document.getElementById('location-now').textContent = r.location_name;
-    document.getElementById('place-results').replaceChildren();
-    showLocationMessage('Saved. The forecast will appear on the dashboard in a few seconds.');
-    showToast();
-  } catch (e) {
-    showLocationMessage(e.message || 'Could not save the location.', true);
-  }
+function saveLocation(place, label) {
+  askPassword({
+    title: 'Change weather location', text: `New location: ${label}`, button: 'Save', url: '/api/location', body: place,
+    done: r => {
+      $('location-now').textContent = r.location_name;
+      $('place-results').replaceChildren();
+      showLocationMessage('Saved. The forecast will appear on the dashboard in a few seconds.');
+    },
+  });
 }
 
 function showToast() {
-  const t = document.getElementById('toast');
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2200);
+  $('toast').classList.add('show');
+  setTimeout(() => $('toast').classList.remove('show'), 2200);
+}
+
+function statusRow(name, detail, status) {
+  const labels = { ok:'OK', missing:'Missing', error:'Error' };
+  const known = labels[status] ? status : 'warn';
+  return `<div class="status-row"><div><div class="status-name">${esc(name)}</div><div class="status-sub">${esc(detail)}</div></div><span class="pill pill-${known}">${labels[status] || 'Check'}</span></div>`;
 }
 
 async function loadStatus(fresh=false) {
-  const h = await fetch('/api/status' + (fresh ? '?fresh=1' : '')).then(r => r.json());
-  document.getElementById('mode-summary').textContent = 'AeroGen is running in Raspberry Pi 4 hardware mode.';
-  document.getElementById('sensor-status').innerHTML = (h.sensors || []).map(s => statusRow(s.name, s.detail, s.status)).join('');
+  let h;
+  try { h = await fetch('/api/status' + (fresh ? '?fresh=1' : '')).then(r => r.json()); } catch (e) { return; }
+  $('sensor-status').innerHTML = (h.sensors || []).map(s => statusRow(s.name, s.detail, s.status)).join('');
   const sys = h.system || {};
   const sb = h.supabase || {};
-  const rows = [
-    statusRow('Runtime mode', 'Raspberry Pi hardware mode', 'ok'),
-    statusRow('Host', `${sys.host || 'unknown'} - ${sys.platform || 'unknown'}`, 'ok'),
-    statusRow('Python', sys.python || 'unknown', 'ok'),
-    statusRow('Memory', sys.memory_used_pct == null ? 'Not available' : `${sys.memory_used_pct}% used`, sys.memory_used_pct == null ? 'warn' : 'ok'),
-    statusRow('Disk', sys.disk_used_pct == null ? 'Not available' : `${sys.disk_used_pct}% used`, sys.disk_used_pct == null ? 'warn' : 'ok'),
-    statusRow('Supabase logging', sb.enabled ? (sb.ok ? 'Connected' : (sb.error || 'Configured but unreachable')) : 'Not configured', sb.enabled ? (sb.ok ? 'ok' : 'error') : 'warn'),
-  ];
-  document.getElementById('runtime-status').innerHTML = rows.join('');
+  const used = value => value == null ? 'Not available' : `${value}% used`;
+  $('runtime-status').innerHTML = [
+    statusRow('Device', `${sys.host || 'unknown'}, Python ${sys.python || 'unknown'}`, 'ok'),
+    statusRow('Memory', used(sys.memory_used_pct), sys.memory_used_pct == null ? 'warn' : 'ok'),
+    statusRow('Storage', used(sys.disk_used_pct), sys.disk_used_pct == null ? 'warn' : 'ok'),
+    statusRow('Supabase', sb.enabled ? (sb.ok ? 'Connected' : (sb.error || 'Set up but unreachable')) : 'Not set up', sb.enabled ? (sb.ok ? 'ok' : 'error') : 'warn'),
+  ].join('');
 }
 
 loadSettings();
-loadLock();
 loadStatus(true);
 setInterval(() => loadStatus(false), 5000);
 </script>
 {% endblock %}
-

@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AeroGen — {% block title %}{% endblock %}</title>
 
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}" />
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='logo.png') }}" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -175,18 +178,7 @@
 
       <!-- Brand -->
       <a href="/" style="display:flex; align-items:center; gap:0.625rem; text-decoration:none;">
-        <div style="width:34px; height:34px; background:linear-gradient(135deg,#22c55e,#15803d); border-radius:9px; display:flex; align-items:center; justify-content:center;">
-          <!-- Turbine icon -->
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="white" aria-hidden="true">
-            <path d="M11.1 10.9 7.1 5.1 9.3 3l2.8 7.4c-.4 0-.7.2-1 .5Z"/>
-            <path d="M13.1 10.9 18.9 7l2.1 2.2-7.4 2.8c0-.4-.2-.8-.5-1.1Z"/>
-            <path d="M13.1 13.1 17 18.9 14.8 21 12 13.6c.4 0 .8-.2 1.1-.5Z"/>
-            <path d="M10.9 13.1 5.1 17 3 14.8l7.4-2.8c0 .4.2.8.5 1.1Z"/>
-            <circle cx="12" cy="12" r="1.15"/>
-            <path d="M10.5 21h3l-.7-7.2h-1.6L10.5 21Z"/>
-            <path d="M8.4 21h7.2v1H8.4z"/>
-          </svg>
-        </div>
+        <img src="{{ url_for('static', filename='logo.png') }}" alt="" width="40" height="40" />
         <div>
           <span style="font-size:1rem; font-weight:700; color:#0f172a; letter-spacing:-0.02em;">AeroGen</span>
           <span style="font-size:0.7rem; color:#94a3b8; font-weight:500; display:block; line-height:1; margin-top:-1px;">Energy Monitor</span>

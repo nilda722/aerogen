@@ -3,6 +3,7 @@
 
 {% block head %}
 <style>
+  #settings-grid :disabled { opacity:0.55; cursor:not-allowed; }
   .section-title { font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.09em; color:#64748b; margin-bottom:1.25rem; padding-bottom:0.75rem; border-bottom:1px solid #f1f5f9; }
   .field-label { font-size:0.875rem; font-weight:500; color:#374151; margin-bottom:0.25rem; display:block; }
   .field-hint { font-size:0.75rem; color:#94a3b8; margin-top:0.25rem; }
@@ -43,7 +44,21 @@
   <p id="mode-summary" style="font-size:0.875rem; color:#64748b; margin:0;">Checking AeroGen runtime...</p>
 </div>
 
-<div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:start;">
+<div class="card" id="lock-card" style="padding:1rem 1.5rem; margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+  <div>
+    <div id="lock-title" style="font-size:0.9rem; font-weight:700; color:#0f172a;">Checking...</div>
+    <div id="lock-text" style="font-size:0.8rem; color:#64748b; margin-top:0.15rem;"></div>
+  </div>
+  <form id="unlock-form" onsubmit="unlock(event)" hidden>
+    <div style="display:flex; gap:0.5rem;">
+      <input id="unlock-password" class="text-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Settings password" required>
+      <button class="outline-btn" type="submit">Unlock</button>
+    </div>
+  </form>
+  <button id="lock-btn" class="outline-btn" type="button" onclick="lockNow()" hidden>Lock</button>
+</div>
+
+<div id="settings-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; align-items:start;">
   <div style="display:flex; flex-direction:column; gap:1rem;">
     <div class="card" style="padding:1.5rem;">
       <div class="section-title">Sensor Status</div>
@@ -142,6 +157,48 @@ async function loadSettings() {
   document.getElementById('location-now').textContent = s.location_name || 'Not set';
 }
 
+function showLock(state, error) {
+  const open = state.unlocked;
+  document.getElementById('lock-title').textContent = open ? 'Settings unlocked' : 'Settings are locked';
+  const text = document.getElementById('lock-text');
+  text.style.color = error ? '#b91c1c' : '#64748b';
+  text.textContent = error || (open ? 'Locks again 15 minutes after your last change.'
+    : state.password_set ? 'Enter the password to change anything on this page.'
+    : 'No password is set yet. On the Pi, run: cd ~/aerogen && venv/bin/python auth.py');
+  document.getElementById('unlock-form').hidden = open || !state.password_set;
+  document.getElementById('lock-btn').hidden = !open;
+  document.querySelectorAll('#settings-grid input, #settings-grid button').forEach(el => { el.disabled = !open; });
+}
+
+async function loadLock(error) {
+  showLock(await fetch('/api/lock').then(r => r.json()), error);
+}
+
+async function unlock(event) {
+  event.preventDefault();
+  const field = document.getElementById('unlock-password');
+  let error = '';
+  try {
+    const r = await postJson('/api/unlock', { password: field.value });
+    if (!r.ok) error = r.error;
+  } catch (e) { error = 'Could not reach the Pi. Try again.'; }
+  field.value = '';
+  await loadLock(error);
+}
+
+async function lockNow() {
+  await postJson('/api/lock', {});
+  await loadSettings();  // drop edits that were not saved
+  loadLock();
+}
+
+// Shows the lock again if it expired while the page was open.
+async function postJson(url, body) {
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }).then(r => r.json());
+  if (r.locked) loadLock('Settings locked again. Enter the password, then repeat your change.');
+  return r;
+}
+
 async function saveSettings() {
   const payload = {
     sampling_interval: parseInt(document.getElementById('interval-input').value),
@@ -152,7 +209,8 @@ async function saveSettings() {
     turbine_zero_v: parseFloat(document.getElementById('turbine-zero').value),
     battery_voltage_ratio: parseFloat(document.getElementById('battery-ratio').value),
   };
-  await fetch('/api/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  const r = await postJson('/api/settings', payload);
+  if (!r.ok) return;
   showToast();
   loadStatus(true);
 }
@@ -163,8 +221,7 @@ async function measureZero() {
   const out = document.getElementById('zero-result');
   btn.disabled = true; btn.textContent = 'Measuring...'; out.style.color = '#94a3b8'; out.textContent = '';
   try {
-    const res = await fetch('/api/calibrate-zero', { method:'POST' });
-    const r = await res.json();
+    const r = await postJson('/api/calibrate-zero', {});
     if (!r.ok) throw new Error(r.error || 'Measurement failed');
     document.getElementById('solar-zero').value = r.solar_zero_v;
     document.getElementById('turbine-zero').value = r.turbine_zero_v;
@@ -214,7 +271,7 @@ function saveCoordinates(event) {
 
 async function saveLocation(place) {
   try {
-    const r = await fetch('/api/location', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(place) }).then(r => r.json());
+    const r = await postJson('/api/location', place);
     if (!r.ok) throw new Error(r.error);
     document.getElementById('location-now').textContent = r.location_name;
     document.getElementById('place-results').replaceChildren();
@@ -249,6 +306,7 @@ async function loadStatus(fresh=false) {
 }
 
 loadSettings();
+loadLock();
 loadStatus(true);
 setInterval(() => loadStatus(false), 5000);
 </script>

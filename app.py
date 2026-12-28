@@ -1,6 +1,7 @@
 import json
 import os
 import platform
+import secrets
 import shutil
 import signal
 import sys
@@ -9,13 +10,18 @@ import time
 from collections import deque
 import RPi.GPIO as GPIO
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, session
 
+import auth
 import weather
 
 
 app = Flask(__name__)
+# New on every start, so a restart locks the settings again.
+app.secret_key = secrets.token_hex(32)
+app.config.update(SESSION_COOKIE_NAME="aerogen_session", SESSION_COOKIE_SAMESITE="Strict")
 
 try:
     import board
@@ -923,6 +929,64 @@ load_energy()
 load_notifications()
 
 
+# Changing settings needs the password from auth.py. Viewing does not.
+UNLOCK_S = 15 * 60  # since the last change
+MAX_WRONG_PASSWORDS = 5
+WRONG_PASSWORD_WAIT_S = 60
+_unlock_lock = threading.Lock()
+_wrong_passwords = {"count": 0, "wait_until": 0.0}
+
+
+def settings_unlocked():
+    # Tied to the current hash, so changing the password locks everyone out.
+    saved = auth.stored_hash()
+    return bool(saved) and session.get("hash") == saved[-16:] and time.time() < session.get("unlocked_until", 0)
+
+
+def unlock_session():
+    session["hash"] = auth.stored_hash()[-16:]
+    session["unlocked_until"] = time.time() + UNLOCK_S
+
+
+def requires_unlock(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not settings_unlocked():
+            return jsonify({"ok": False, "locked": True, "error": "Settings are locked. Enter the password first."}), 401
+        unlock_session()
+        return view(*args, **kwargs)
+    return wrapper
+
+
+@app.route("/api/lock")
+def api_lock_state():
+    return jsonify({"unlocked": settings_unlocked(), "password_set": bool(auth.stored_hash())})
+
+
+@app.route("/api/lock", methods=["POST"])
+def api_lock():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/unlock", methods=["POST"])
+def api_unlock():
+    password = str((request.get_json(force=True) or {}).get("password") or "")
+    # One check at a time, so parallel guesses cannot get around the limit.
+    with _unlock_lock:
+        wait = _wrong_passwords["wait_until"] - time.monotonic()
+        if wait > 0:
+            return jsonify({"ok": False, "error": f"Too many wrong passwords. Try again in {round(wait) + 1} seconds."}), 429
+        if not auth.check_password(password):
+            _wrong_passwords["count"] += 1
+            if _wrong_passwords["count"] >= MAX_WRONG_PASSWORDS:
+                _wrong_passwords.update({"count": 0, "wait_until": time.monotonic() + WRONG_PASSWORD_WAIT_S})
+            return jsonify({"ok": False, "error": "Wrong password."}), 403
+        _wrong_passwords["count"] = 0
+    unlock_session()
+    return jsonify({"ok": True})
+
+
 @app.route("/")
 def dashboard():
     return render_template("dashboard.html")
@@ -961,6 +1025,7 @@ def api_places():
 
 
 @app.route("/api/location", methods=["POST"])
+@requires_unlock
 def api_location():
     payload = request.get_json(force=True)
     try:
@@ -1012,25 +1077,30 @@ def api_logs():
     return jsonify(payload)
 
 
-@app.route("/api/settings", methods=["GET", "POST"])
+@app.route("/api/settings")
 def api_settings():
-    if request.method == "POST":
-        payload = request.get_json(force=True)
-        allowed = set(_settings) - set(LOCATION_KEYS)  # those go through /api/location
-        old_ratio = _settings["battery_voltage_ratio"]
-        for key, value in payload.items():
-            if key in allowed:
-                _settings[key] = value
-        if _settings["battery_voltage_ratio"] != old_ratio:
-            with _reading_lock:
-                _soc_voltages.clear()  # those voltages used the old ratio
-        save_settings()
-        probe_status(force=True)
-        return jsonify({"ok": True, "settings": _settings})
     return jsonify(_settings)
 
 
+@app.route("/api/settings", methods=["POST"])
+@requires_unlock
+def api_save_settings():
+    payload = request.get_json(force=True)
+    allowed = set(_settings) - set(LOCATION_KEYS)  # those go through /api/location
+    old_ratio = _settings["battery_voltage_ratio"]
+    for key, value in payload.items():
+        if key in allowed:
+            _settings[key] = value
+    if _settings["battery_voltage_ratio"] != old_ratio:
+        with _reading_lock:
+            _soc_voltages.clear()  # those voltages used the old ratio
+    save_settings()
+    probe_status(force=True)
+    return jsonify({"ok": True, "settings": _settings})
+
+
 @app.route("/api/calibrate-zero", methods=["POST"])
+@requires_unlock
 def api_calibrate_zero():
     if not HARDWARE_IMPORTS_OK:
         return jsonify({"ok": False, "error": "Sensor hardware not available: " + HARDWARE_IMPORT_ERROR}), 503

@@ -26,6 +26,11 @@
   .toggle input:checked + .toggle-track + .toggle-thumb { transform:translateX(18px); }
   input[type=number] { border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; color:#374151; font-family:'JetBrains Mono',monospace; width:100%; outline:none; transition:border 0.15s; }
   input[type=number]:focus { border-color:#16a34a; box-shadow:0 0 0 2px rgba(22,163,74,0.15); }
+  .text-input { border:1px solid #e2e8f0; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; color:#374151; width:100%; min-width:0; outline:none; }
+  .text-input:focus { border-color:#16a34a; box-shadow:0 0 0 2px rgba(22,163,74,0.15); }
+  .outline-btn { padding:0.5rem 0.9rem; border-radius:0.5rem; border:1px solid #16a34a; background:white; color:#15803d; font-size:0.85rem; font-weight:700; cursor:pointer; }
+  .place { display:block; width:100%; text-align:left; padding:0.55rem 0.75rem; border:none; border-bottom:1px solid #f1f5f9; background:none; font-size:0.85rem; color:#334155; cursor:pointer; }
+  .place:hover { background:#f0fdf4; }
   input[type=range]::-webkit-slider-thumb { background:#16a34a; box-shadow:0 0 0 1px #16a34a; }
 </style>
 {% endblock %}
@@ -54,6 +59,25 @@
   </div>
 
   <div style="display:flex; flex-direction:column; gap:1rem;">
+    <div class="card" id="location" style="padding:1.5rem; scroll-margin-top:80px;">
+      <div class="section-title">Weather Location</div>
+      <p style="font-size:0.875rem; color:#334155; margin:0 0 1rem;">Current: <strong id="location-now">Not set</strong></p>
+      <form onsubmit="searchPlaces(event)" style="display:flex; gap:0.5rem;">
+        <input id="place-query" class="text-input" type="text" placeholder="City or town" aria-label="City or town">
+        <button class="outline-btn" type="submit">Search</button>
+      </form>
+      <div id="place-results" style="margin-top:0.5rem;"></div>
+      <details style="margin-top:0.75rem;">
+        <summary style="font-size:0.8rem; color:#64748b; cursor:pointer;">Enter coordinates instead</summary>
+        <form onsubmit="saveCoordinates(event)" style="display:grid; grid-template-columns:1fr 1fr auto; gap:0.5rem; margin-top:0.5rem;">
+          <input id="lat" type="number" min="-90" max="90" step="any" placeholder="Latitude" aria-label="Latitude" required>
+          <input id="lon" type="number" min="-180" max="180" step="any" placeholder="Longitude" aria-label="Longitude" required>
+          <button class="outline-btn" type="submit">Use</button>
+        </form>
+      </details>
+      <p id="location-message" class="field-hint">Used for the forecast, charging advice and typhoon alerts. Saved as soon as you pick a place. The approximate location (about 1 km) is sent to Open-Meteo.</p>
+    </div>
+
     <div class="card" style="padding:1.5rem;"><div class="section-title">Runtime Status</div><div id="runtime-status"></div></div>
 
     <div class="card" style="padding:1.5rem;">
@@ -115,6 +139,7 @@ async function loadSettings() {
   document.getElementById('solar-zero').value = s.solar_zero_v;
   document.getElementById('turbine-zero').value = s.turbine_zero_v;
   document.getElementById('battery-ratio').value = s.battery_voltage_ratio;
+  document.getElementById('location-now').textContent = s.location_name || 'Not set';
 }
 
 async function saveSettings() {
@@ -150,6 +175,53 @@ async function measureZero() {
     out.textContent = e.message;
   } finally {
     btn.disabled = false; btn.textContent = 'Measure zero now';
+  }
+}
+
+function showLocationMessage(text, isError) {
+  const el = document.getElementById('location-message');
+  el.textContent = text;
+  el.style.color = isError ? '#b91c1c' : '#94a3b8';
+}
+
+async function searchPlaces(event) {
+  event.preventDefault();
+  const list = document.getElementById('place-results');
+  const query = document.getElementById('place-query').value.trim();
+  if (query.length < 2) return showLocationMessage('Type at least two letters.', true);
+  list.textContent = 'Searching...';
+  try {
+    const r = await fetch('/api/places?q=' + encodeURIComponent(query)).then(r => r.json());
+    list.replaceChildren(...r.places.map(p => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'place'; b.textContent = p.name;
+      b.onclick = () => saveLocation(p);
+      return b;
+    }));
+    if (r.error) showLocationMessage(r.error, true);
+    else if (!r.places.length) showLocationMessage('No match. Try only the city or town name, without the province or country.', true);
+    else showLocationMessage('Pick your place from the list.');
+  } catch (e) {
+    list.textContent = '';
+    showLocationMessage('The search did not work. Try again.', true);
+  }
+}
+
+function saveCoordinates(event) {
+  event.preventDefault();
+  saveLocation({ latitude: document.getElementById('lat').value, longitude: document.getElementById('lon').value });
+}
+
+async function saveLocation(place) {
+  try {
+    const r = await fetch('/api/location', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(place) }).then(r => r.json());
+    if (!r.ok) throw new Error(r.error);
+    document.getElementById('location-now').textContent = r.location_name;
+    document.getElementById('place-results').replaceChildren();
+    showLocationMessage('Saved. The forecast will appear on the dashboard in a few seconds.');
+    showToast();
+  } catch (e) {
+    showLocationMessage(e.message || 'Could not save the location.', true);
   }
 }
 

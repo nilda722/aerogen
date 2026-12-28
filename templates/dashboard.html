@@ -13,6 +13,23 @@
   .batt-bar-fill { height:100%; border-radius:9999px; transition:width 1s ease, background 0.5s ease; }
   .share-bar { height:10px; border-radius:9999px; overflow:hidden; background:#f1f5f9; display:flex; }
   .share-seg { height:100%; transition:width 0.8s ease; }
+  .weather-top { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:1.5rem; }
+  @media (max-width:760px) { .weather-top { grid-template-columns:minmax(0,1fr); } }
+  .advice { border-radius:0.75rem; padding:1rem 1.125rem; border:1px solid #e2e8f0; background:#f8fafc; }
+  .advice-good { background:#f0fdf4; border-color:#bbf7d0; }
+  .advice-act  { background:#fffbeb; border-color:#fde68a; }
+  .advice-title { font-size:1rem; font-weight:700; color:#0f172a; }
+  .advice-text { font-size:0.85rem; color:#475569; margin:0.3rem 0 0; line-height:1.5; }
+  .storm { border-radius:0.75rem; padding:0.75rem 1rem; margin-bottom:1rem; font-size:0.85rem; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; }
+  .hour-strip { display:flex; gap:0.375rem; overflow-x:auto; padding-bottom:0.5rem; }
+  .hour { flex:0 0 66px; text-align:center; padding:0.55rem 0.25rem; border-radius:0.625rem; background:#f8fafc; font-size:0.72rem; color:#64748b; }
+  .hour-icon { font-size:1.2rem; line-height:1.6rem; }
+  .hour-temp { font-family:'JetBrains Mono',monospace; font-weight:600; color:#0f172a; font-size:0.8rem; }
+  .hour-rain { color:#2563eb; font-family:'JetBrains Mono',monospace; }
+  .sun-track { height:5px; border-radius:9999px; background:#e2e8f0; margin:0.4rem 0.4rem 0; overflow:hidden; }
+  .sun-fill { height:100%; background:#f59e0b; }
+  .day-row { display:grid; grid-template-columns:3.2rem 1.6rem minmax(0,1fr) auto; gap:0.5rem; align-items:center; padding:0.45rem 0; border-bottom:1px solid #f8fafc; font-size:0.82rem; color:#475569; }
+  .day-row:last-child { border-bottom:none; }
   .data-table { width:100%; border-collapse:collapse; font-size:0.85rem; }
   .data-table th { padding:0.6rem 1rem; text-align:left; font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:#64748b; border-bottom:1px solid #f1f5f9; background:#f8fafc; }
   .data-table td { padding:0.7rem 1rem; border-bottom:1px solid #f8fafc; color:#334155; }
@@ -105,6 +122,14 @@
     <div class="section-label" style="margin-bottom:1rem;">Current Trend (A) - Last 60 Readings</div>
     <canvas id="current-chart" height="115"></canvas>
   </div>
+</div>
+
+<div class="card" style="padding:1.5rem; margin-bottom:1rem;">
+  <div style="display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
+    <span class="section-label">Weather and Charging Forecast</span>
+    <span id="weather-place" style="font-size:0.75rem; color:#64748b;"></span>
+  </div>
+  <div id="weather-body" style="font-size:0.875rem; color:#64748b;">Loading weather...</div>
 </div>
 
 <div class="card" style="overflow:hidden;">
@@ -229,6 +254,68 @@ function scheduleNextTick() {
   tickTimer = setTimeout(async () => { await loadDashboardSettings(); tick(); }, ms);
 }
 
+function stormHtml(storms) {
+  if (storms == null) return '<div class="storm">Typhoon tracking is unavailable right now, so check official bulletins.</div>';
+  return storms.map(s => `<div class="storm"><strong>${esc(s.kind)} ${esc(s.name)}</strong> is about ${s.distance_km} km to the ${esc(s.direction)}, with peak winds up to ${Math.round(s.wind)} km/h.</div>`).join('');
+}
+
+function hourHtml(h) {
+  const sun = Math.min(100, h.sun / 10);  // 1000 W/m2 is full sun
+  return `<div class="hour" title="${esc(h.text)}, sunlight ${Math.round(h.sun)} W/m2, wind ${Math.round(h.wind)} km/h">
+    <div>${esc(h.label)}</div><div class="hour-icon">${h.icon}</div>
+    <div class="hour-temp">${Math.round(h.temperature)}°</div>
+    <div class="hour-rain">${Math.round(h.rain_chance)}%</div>
+    <div class="sun-track"><div class="sun-fill" style="width:${sun}%"></div></div></div>`;
+}
+
+function dayHtml(d) {
+  return `<div class="day-row"><strong style="color:#0f172a;">${esc(d.label)}</strong><span>${d.icon}</span>
+    <span>${esc(d.text)}, ${Math.round(d.rain_chance || 0)}% rain</span>
+    <span class="mono" style="font-size:0.75rem; white-space:nowrap;">${Math.round(d.low)}-${Math.round(d.high)}° · ${d.sun_kwh.toFixed(1)} sun</span></div>`;
+}
+
+async function loadWeather() {
+  const body = document.getElementById('weather-body');
+  let w;
+  try { w = await fetch('/api/weather').then(r => r.json()); } catch (e) { return; }
+  if (!w.configured) {
+    body.innerHTML = 'Set your location in <a href="/settings#location" style="color:#16a34a; font-weight:600;">Settings</a> to see the forecast, charging advice and weather alerts.';
+    return;
+  }
+  setText('weather-place', w.location);
+  if (!w.ready) {
+    body.textContent = w.error || 'Getting the forecast...';
+    setTimeout(loadWeather, 5000);
+    return;
+  }
+  const strip = document.querySelector('.hour-strip');
+  const scrolled = strip ? strip.scrollLeft : 0;
+  const c = w.current, a = w.advice;
+  const stale = w.age_s > 3 * 3600 ? `<p style="color:#b91c1c; margin:0 0 1rem;">This forecast is ${Math.round(w.age_s / 3600)} hours old because the weather service could not be reached.</p>` : '';
+  body.innerHTML = `${stale}${stormHtml(w.storms)}
+    <div class="weather-top">
+      <div>
+        <div style="display:flex; align-items:center; gap:0.875rem; margin-bottom:0.875rem;">
+          <span style="font-size:2.4rem; line-height:1;">${c.icon}</span>
+          <div><div class="hero-val" style="font-size:1.75rem;">${Math.round(c.temperature)}°C</div>
+          <div style="font-size:0.8rem; margin-top:0.3rem;">${esc(c.text)} · wind ${Math.round(c.wind)} km/h, gusts ${Math.round(c.gust)}</div></div>
+        </div>
+        ${w.days.map(dayHtml).join('')}
+      </div>
+      <div style="min-width:0;">
+        <div class="advice advice-${a.level}" style="margin-bottom:1rem;">
+          <div class="advice-title">${esc(a.title)}</div>
+          <p class="advice-text">${esc(a.text)}</p><p class="advice-text">${esc(a.tomorrow)}</p>
+        </div>
+        <div class="hour-strip">${w.hours.map(hourHtml).join('')}</div>
+        <p style="font-size:0.7rem; color:#94a3b8; margin:0.5rem 0 0;">Blue is the chance of rain. The yellow bar is sunlight strength. Daily sun is in kWh per m². Forecast by <a href="https://open-meteo.com/" style="text-decoration:underline;">Open-Meteo</a>, storms by <a href="https://www.gdacs.org/" style="text-decoration:underline;">GDACS</a>.</p>
+      </div>
+    </div>`;
+  document.querySelector('.hour-strip').scrollLeft = scrolled;
+}
+
 loadDashboardSettings().then(tick);
+loadWeather();
+setInterval(loadWeather, 60000);
 </script>
 {% endblock %}

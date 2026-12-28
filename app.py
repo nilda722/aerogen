@@ -2,6 +2,7 @@ import json
 import os
 import platform
 import shutil
+import threading
 import time
 import RPi.GPIO as GPIO
 from datetime import datetime, timedelta, timezone
@@ -90,6 +91,10 @@ relay_state = False
 
 SETTINGS_FILE = os.environ.get("AEROGEN_SETTINGS_FILE", os.path.join(os.getcwd(), "aerogen_settings.json"))
 
+# Each ADS1115 converts one channel at a time, so overlapping requests could read
+# each other's channel. Hold this while using the ADCs.
+_adc_lock = threading.Lock()
+
 _last_probe = {"time": 0.0, "status": None}
 _last_read = {"time": 0.0, "data": None}
 _last_log_time = 0.0
@@ -142,27 +147,28 @@ def probe_status(force=False):
     if not HARDWARE_IMPORTS_OK:
         sensors.append(_sensor("Raspberry Pi hardware libraries", "hardware_imports", "missing", HARDWARE_IMPORT_ERROR))
     else:
-        i2c = busio.I2C(board.SCL, board.SDA)
-        ads1_ok = False
-        ads2_ok = False
+        with _adc_lock:
+            i2c = busio.I2C(board.SCL, board.SDA)
+            ads1_ok = False
+            ads2_ok = False
 
-        try:
-            ads1 = ADS.ADS1115(i2c, address=0x48)
-            ads1.gain = 1
-            AnalogIn(ads1, 0).voltage
-            ads1_ok = True
-            sensors.append(_sensor("ADS1115 #1", "adc_0x48", "ok", "I2C address 0x48 detected"))
-        except Exception as exc:
-            sensors.append(_sensor("ADS1115 #1", "adc_0x48", "missing", str(exc)))
+            try:
+                ads1 = ADS.ADS1115(i2c, address=0x48)
+                ads1.gain = 1
+                AnalogIn(ads1, 0).voltage
+                ads1_ok = True
+                sensors.append(_sensor("ADS1115 #1", "adc_0x48", "ok", "I2C address 0x48 detected"))
+            except Exception as exc:
+                sensors.append(_sensor("ADS1115 #1", "adc_0x48", "missing", str(exc)))
 
-        try:
-            ads2 = ADS.ADS1115(i2c, address=0x49)
-            ads2.gain = 1
-            AnalogIn(ads2, 1).voltage
-            ads2_ok = True
-            sensors.append(_sensor("ADS1115 #2", "adc_0x49", "ok", "I2C address 0x49 detected"))
-        except Exception as exc:
-            sensors.append(_sensor("ADS1115 #2", "adc_0x49", "missing", str(exc)))
+            try:
+                ads2 = ADS.ADS1115(i2c, address=0x49)
+                ads2.gain = 1
+                AnalogIn(ads2, 1).voltage
+                ads2_ok = True
+                sensors.append(_sensor("ADS1115 #2", "adc_0x49", "ok", "I2C address 0x49 detected"))
+            except Exception as exc:
+                sensors.append(_sensor("ADS1115 #2", "adc_0x49", "missing", str(exc)))
 
         ads1_detail = "ADS1115 #1 channel available" if ads1_ok else "Waiting for ADS1115 #1 at 0x48"
         ads2_detail = "ADS1115 #2 channel available" if ads2_ok else "Waiting for ADS1115 #2 at 0x49"
@@ -218,45 +224,43 @@ def update_relay(battery_voltage):
             battery_voltage
         )
 
-ZERO_SAMPLES = 20
+# Samples averaged per channel, to smooth out ACS712 and ADC noise.
+READ_SAMPLES = 20
+ZERO_SAMPLES = 40
+
+
+def sample_sensors(samples):
+    """Average pin voltages as (solar current, turbine current, battery divider)."""
+    with _adc_lock:
+        i2c = busio.I2C(board.SCL, board.SDA)
+        ads1 = ADS.ADS1115(i2c, address=0x48)
+        ads2 = ADS.ADS1115(i2c, address=0x49)
+        ads1.gain = 1
+        ads2.gain = 1
+        channels = (AnalogIn(ads1, 0), AnalogIn(ads2, 1), AnalogIn(ads1, 2))
+        totals = [0.0] * len(channels)
+        for _ in range(samples):
+            for index, channel in enumerate(channels):
+                totals[index] += channel.voltage
+    return tuple(total / samples for total in totals)
 
 
 def measure_zero_voltages():
     """Average each current sensor's output. Only valid while no current flows."""
-    i2c = busio.I2C(board.SCL, board.SDA)
-    ads1 = ADS.ADS1115(i2c, address=0x48)
-    ads2 = ADS.ADS1115(i2c, address=0x49)
-    ads1.gain = 1
-    ads2.gain = 1
-    solar_ch = AnalogIn(ads1, 0)
-    turbine_ch = AnalogIn(ads2, 1)
-    solar, turbine = [], []
-    for _ in range(ZERO_SAMPLES):
-        solar.append(solar_ch.voltage)
-        turbine.append(turbine_ch.voltage)
-        time.sleep(0.05)
-    return round(sum(solar) / len(solar), 4), round(sum(turbine) / len(turbine), 4)
+    solar_pin, turbine_pin, _ = sample_sensors(ZERO_SAMPLES)
+    return round(solar_pin, 4), round(turbine_pin, 4)
 
 
 def read_hardware():
     if not HARDWARE_IMPORTS_OK:
         return empty_reading("hardware_missing")
 
-    i2c = busio.I2C(board.SCL, board.SDA)
-    ads1 = ADS.ADS1115(i2c, address=0x48)
-    ads2 = ADS.ADS1115(i2c, address=0x49)
-    ads1.gain = 1
-    ads2.gain = 1
-
-    solar_current_ch = AnalogIn(ads1, 0)
-    battery_voltage_ch = AnalogIn(ads1, 2)
-    turbine_current_ch = AnalogIn(ads2, 1)
-
+    solar_pin, turbine_pin, battery_pin = sample_sensors(READ_SAMPLES)
     sensitivity = float(_settings["acs_sensitivity_mv"]) / 1000.0
 
-    battery_v = battery_voltage_ch.voltage * float(_settings["battery_voltage_ratio"])
-    solar_i = (solar_current_ch.voltage - float(_settings["solar_zero_v"])) / sensitivity
-    turbine_i = (turbine_current_ch.voltage - float(_settings["turbine_zero_v"])) / sensitivity
+    battery_v = battery_pin * float(_settings["battery_voltage_ratio"])
+    solar_i = (solar_pin - float(_settings["solar_zero_v"])) / sensitivity
+    turbine_i = (turbine_pin - float(_settings["turbine_zero_v"])) / sensitivity
 
     # Control dump-load relay from BATTERY voltage
     update_relay(battery_v)
@@ -349,10 +353,20 @@ def total_current(turbine_i, solar_i):
     return sum(values) if values else None
 
 
+def charging_power(battery_v, current):
+    """Estimated watts into the battery. Solar and wind share the battery, so its
+    voltage stands in for theirs; reads low if an MPPT controller sits after the sensors."""
+    if battery_v is None or current is None:
+        return None
+    return battery_v * current
+
+
 def package_reading(turbine_i, solar_i, battery_v, mode):
     battery_v = clean_voltage(battery_v)
     turbine_i = clean_current(turbine_i)
     solar_i = clean_current(solar_i)
+
+    total_i = total_current(turbine_i, solar_i)
 
     battery_soc = battery_soc_from_voltage(battery_v)
 
@@ -361,7 +375,10 @@ def package_reading(turbine_i, solar_i, battery_v, mode):
         "mode": mode,
         "turbine_current": round_or_none(turbine_i, 3),
         "solar_current": round_or_none(solar_i, 3),
-        "total_current": round_or_none(total_current(turbine_i, solar_i), 3),
+        "total_current": round_or_none(total_i, 3),
+        "turbine_power": round_or_none(charging_power(battery_v, turbine_i), 2),
+        "solar_power": round_or_none(charging_power(battery_v, solar_i), 2),
+        "total_power": round_or_none(charging_power(battery_v, total_i), 2),
         "battery_voltage": round_or_none(battery_v, 3),
         "battery_soc": round_or_none(battery_soc, 1),
         "system": system_stats(),

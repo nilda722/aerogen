@@ -44,6 +44,7 @@
         </svg>
       </div>
     </div>
+    <div class="stat-row"><span class="stat-key">Charging power (est.)</span><span id="solar-watts" class="stat-val" style="color:#d97706;">-</span></div>
     <div class="stat-row"><span class="stat-key">Session peak</span><span id="solar-peak" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Session average</span><span id="solar-avg" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Share of total</span><span id="solar-share" class="stat-val" style="color:#d97706;">-</span></div>
@@ -62,6 +63,7 @@
         </svg>
       </div>
     </div>
+    <div class="stat-row"><span class="stat-key">Charging power (est.)</span><span id="turbine-watts" class="stat-val" style="color:#15803d;">-</span></div>
     <div class="stat-row"><span class="stat-key">Session peak</span><span id="turbine-peak" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Session average</span><span id="turbine-avg" class="stat-val">-</span></div>
     <div class="stat-row"><span class="stat-key">Share of total</span><span id="turbine-share" class="stat-val" style="color:#15803d;">-</span></div>
@@ -83,11 +85,13 @@
     <div class="card" style="padding:1.375rem 1.5rem;">
       <div class="section-label" style="margin-bottom:0.875rem;">Combined Charging Current</div>
       <div style="display:flex; align-items:flex-end; gap:0.5rem; margin-bottom:1rem;"><div id="total-amps" class="hero-val" style="font-size:2rem;">-</div><div class="hero-unit" style="margin-bottom:0.35rem;">A total</div></div>
+      <div class="stat-row" style="padding-top:0; margin-bottom:0.75rem;"><span class="stat-key">Charging power (est.)</span><span id="total-watts" class="stat-val">-</span></div>
       <div class="share-bar" style="margin-bottom:0.5rem;"><div id="seg-wind" class="share-seg" style="background:#16a34a; width:0%;"></div><div id="seg-solar" class="share-seg" style="background:#f59e0b; width:0%;"></div></div>
       <div style="display:flex; gap:1rem; font-size:0.75rem;">
         <span style="display:flex; align-items:center; gap:0.3rem;"><span style="width:9px; height:9px; background:#16a34a; border-radius:50%; display:inline-block;"></span><span id="pct-wind" style="color:#166534; font-weight:600;">-</span> Wind</span>
         <span style="display:flex; align-items:center; gap:0.3rem;"><span style="width:9px; height:9px; background:#f59e0b; border-radius:50%; display:inline-block;"></span><span id="pct-solar" style="color:#92400e; font-weight:600;">-</span> Solar</span>
       </div>
+      <p style="font-size:0.7rem; color:#94a3b8; margin:0.75rem 0 0;">Estimated as battery voltage x amps.</p>
     </div>
   </div>
 
@@ -151,11 +155,13 @@ async function tick() {
   const solarPct = posTotal > 0 ? solarPos / posTotal * 100 : null;
 
   setText('turbine-amps', fmtNum(r.turbine_current, 2));
+  setText('turbine-watts', fmtUnit(r.turbine_power, 1, ' W'));
   setText('turbine-peak', fmtUnit(peak(hist.windAmps), 2, ' A'));
   setText('turbine-avg', fmtUnit(avg(hist.windAmps), 2, ' A'));
   setText('turbine-share', fmtUnit(windPct, 0, '%'));
 
   setText('solar-amps', fmtNum(r.solar_current, 2));
+  setText('solar-watts', fmtUnit(r.solar_power, 1, ' W'));
   setText('solar-peak', fmtUnit(peak(hist.solarAmps), 2, ' A'));
   setText('solar-avg', fmtUnit(avg(hist.solarAmps), 2, ' A'));
   setText('solar-share', fmtUnit(solarPct, 0, '%'));
@@ -169,6 +175,7 @@ async function tick() {
   document.getElementById('batt-soc').style.color = hasValue(soc) ? soc_color(soc) : '#94a3b8';
 
   setText('total-amps', fmtNum(r.total_current, 2));
+  setText('total-watts', fmtUnit(r.total_power, 1, ' W'));
   document.getElementById('seg-wind').style.width = (windPct || 0).toFixed(0) + '%';
   document.getElementById('seg-solar').style.width = (solarPct || 0).toFixed(0) + '%';
   setText('pct-wind', fmtUnit(windPct, 0, '%'));
